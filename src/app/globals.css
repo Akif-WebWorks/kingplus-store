@@ -133,7 +133,7 @@ img {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  background: rgba(245, 243, 238, 0.8);
+  background: rgba(245, 243, 238, 0.94);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid rgba(23, 22, 20, 0.06);
@@ -352,8 +352,8 @@ img {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  gap: clamp(8px, 1.5vw, 24px);
-  padding: 6px clamp(28px, 5vw, 68px) 24px;
+  gap: clamp(6px, 1.1vw, 18px);
+  padding: 6px clamp(58px, 6vw, 88px) 24px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
@@ -366,7 +366,7 @@ img {
 
 .kp-hanger-slot {
   position: relative;
-  flex: 0 0 clamp(178px, 15.2vw, 228px);
+  flex: 0 0 clamp(156px, 13vw, 200px);
   scroll-snap-align: center;
   display: flex;
   flex-direction: column;
@@ -611,18 +611,27 @@ img {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 450px;
+  min-height: 430px;
+  padding: 18px 66px 26px 52px;
   perspective: 1400px;
   touch-action: pan-y;
+}
+
+.kp-focus-visual .kp-circle-arrow.is-right {
+  right: 54px;
+}
+
+.kp-focus-visual .kp-circle-arrow.is-left {
+  left: 6px;
 }
 
 /* Blurred depth-of-field neighbor garments behind focused shirt */
 .kp-dof-neighbor {
   position: absolute;
   top: 50%;
-  width: clamp(170px, 18vw, 240px);
+  width: clamp(160px, 16vw, 215px);
   aspect-ratio: 356 / 528;
-  opacity: 0.36;
+  opacity: 0.34;
   filter: blur(5.5px) saturate(0.84);
   transition: all 0.55s var(--ease-spring);
   cursor: pointer;
@@ -630,12 +639,12 @@ img {
 }
 
 .kp-dof-neighbor.is-prev {
-  left: clamp(-24px, 1vw, 18px);
+  left: clamp(20px, 3vw, 48px);
   transform: translateY(-52%) scale(0.76) rotateY(22deg);
 }
 
 .kp-dof-neighbor.is-next {
-  right: clamp(-24px, 1vw, 18px);
+  right: clamp(78px, 7vw, 106px);
   transform: translateY(-52%) scale(0.76) rotateY(-22deg);
 }
 
@@ -653,7 +662,7 @@ img {
 /* Vertical Color Swatch Rail (signature IG reference element) */
 .kp-color-rail {
   position: absolute;
-  right: clamp(0px, 1.4vw, 12px);
+  right: 0;
   top: 50%;
   transform: translateY(-50%);
   z-index: 15;
@@ -663,7 +672,7 @@ img {
   gap: 11px;
   padding: 12px 8px;
   border-radius: var(--radius-pill);
-  background: rgba(255, 253, 249, 0.72);
+  background: rgba(255, 253, 249, 0.78);
   backdrop-filter: blur(10px);
   border: 1px solid var(--border-hairline);
 }
@@ -699,7 +708,7 @@ img {
 .kp-3d-wrap {
   position: relative;
   z-index: 10;
-  width: min(76vw, 340px);
+  width: min(72vw, 290px);
   aspect-ratio: 356 / 528;
   cursor: grab;
   perspective: 1300px;
@@ -751,6 +760,17 @@ img {
   padding: 20px;
   justify-content: space-between;
   align-items: stretch;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+.kp-3d-card.is-flipped .kp-3d-back,
+.kp-3d-card.is-dragging .kp-3d-back {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .kp-macro-frame {

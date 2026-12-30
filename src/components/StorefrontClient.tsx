@@ -688,7 +688,9 @@ export function StorefrontClient({
                 }}
               >
                 <div
-                  className={`kp-3d-card ${isDragging3D ? "is-dragging" : ""}`}
+                  className={`kp-3d-card ${isDragging3D ? "is-dragging" : ""} ${
+                    isFlipped ? "is-flipped" : ""
+                  }`}
                   style={{
                     transform: `rotateX(${dragTiltX}deg) rotateY(${currentRotationY}deg)`,
                   }}
