@@ -1,0 +1,1582 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  MessageCircle,
+  Minus,
+  Package,
+  Plus,
+  Rotate3d,
+  Ruler,
+  ShieldCheck,
+  ShoppingBag,
+  Trash2,
+  Truck,
+  X,
+} from "lucide-react";
+import {
+  GARMENT_SIZES,
+  ORDER_STATUS_LABELS,
+  SIZE_GUIDE_ROWS,
+  type CartItem,
+  type GarmentSize,
+  type OrderRecord,
+  type OrderStatus,
+  type Product,
+  type PublicSettings,
+} from "@/lib/types";
+import { formatPrice, formatWhatsAppNumber } from "@/lib/format";
+import { generateEventId, getMetaCookies, trackPixelEvent } from "@/lib/pixel";
+
+interface StorefrontClientProps {
+  initialProducts: Product[];
+  settings: PublicSettings;
+}
+
+const CART_STORAGE_KEY = "kingplus_cart_v1";
+
+export function StorefrontClient({
+  initialProducts,
+  settings,
+}: StorefrontClientProps) {
+  const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [viewMode, setViewMode] = useState<"rack" | "focus">("rack");
+  const [activeIndex, setActiveIndex] = useState<number>(0);
+  const [selectedSize, setSelectedSize] = useState<GarmentSize>("M");
+
+  // 3D drag/flip state for Focus Showcase
+  const [isFlipped, setIsFlipped] = useState<boolean>(false);
+  const [dragTiltY, setDragTiltY] = useState<number>(0);
+  const [dragTiltX, setDragTiltX] = useState<number>(0);
+  const [isDragging3D, setIsDragging3D] = useState<boolean>(false);
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const didDragMoveRef = useRef<boolean>(false);
+
+  // Rack horizontal scroll ref
+  const rackTrackRef = useRef<HTMLDivElement | null>(null);
+
+  // Cart & Drawers
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [bagOpen, setBagOpen] = useState<boolean>(false);
+  const [checkoutStep, setCheckoutStep] = useState<"bag" | "checkout" | "done">("bag");
+  const [sizeGuideOpen, setSizeGuideOpen] = useState<boolean>(false);
+  const [trackOpen, setTrackOpen] = useState<boolean>(false);
+
+  // Checkout Form
+  const [customerName, setCustomerName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [city, setCity] = useState("");
+  const [address, setAddress] = useState("");
+  const [notes, setNotes] = useState("");
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [placedOrder, setPlacedOrder] = useState<OrderRecord | null>(null);
+
+  // Track Order Modal
+  const [trackCode, setTrackCode] = useState("");
+  const [trackPhone, setTrackPhone] = useState("");
+  const [trackError, setTrackError] = useState<string | null>(null);
+  const [trackLoading, setTrackLoading] = useState(false);
+  const [trackedOrder, setTrackedOrder] = useState<{
+    orderCode: string;
+    status: OrderStatus;
+    city: string;
+    courierName: string | null;
+    trackingCode: string | null;
+    totalPkr: number;
+    itemCount: number;
+    createdAt: string;
+    items: { name: string; colorName: string; size: string; quantity: number }[];
+  } | null>(null);
+
+  // Load saved cart on client
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(CART_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) setCart(parsed);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+    } catch {
+      // ignore storage errors
+    }
+  }, [cart]);
+
+  const activeProduct = products[activeIndex] ?? products[0];
+  const prevProduct =
+    products.length > 1
+      ? products[(activeIndex - 1 + products.length) % products.length]
+      : null;
+  const nextProduct =
+    products.length > 1 ? products[(activeIndex + 1) % products.length] : null;
+
+  // Fire Meta ViewContent when inspecting a product in focus view
+  useEffect(() => {
+    if (viewMode === "focus" && activeProduct) {
+      trackPixelEvent("ViewContent", {
+        currency: settings.currency || "PKR",
+        value: activeProduct.pricePkr,
+        content_ids: [activeProduct.id],
+        content_name: `${activeProduct.name} — ${activeProduct.colorName}`,
+        content_type: "product",
+      });
+    }
+  }, [viewMode, activeProduct, settings.currency]);
+
+  // Auto-select first available size if current is out of stock
+  useEffect(() => {
+    if (!activeProduct) return;
+    if ((activeProduct.stock[selectedSize] || 0) <= 0) {
+      const firstAvail = GARMENT_SIZES.find(
+        (s) => (activeProduct.stock[s] || 0) > 0
+      );
+      if (firstAvail) setSelectedSize(firstAvail);
+    }
+  }, [activeProduct, selectedSize]);
+
+  const activeSizeRow = useMemo(
+    () =>
+      SIZE_GUIDE_ROWS.find((r) => r.size === selectedSize) || SIZE_GUIDE_ROWS[1],
+    [selectedSize]
+  );
+
+  const bagCount = useMemo(
+    () => cart.reduce((sum, item) => sum + item.quantity, 0),
+    [cart]
+  );
+
+  const subtotal = useMemo(
+    () => cart.reduce((sum, item) => sum + item.unitPricePkr * item.quantity, 0),
+    [cart]
+  );
+
+  const shippingFee =
+    subtotal === 0
+      ? 0
+      : subtotal >= settings.freeShippingThresholdPkr
+      ? 0
+      : settings.shippingFlatPkr;
+
+  const grandTotal = subtotal + shippingFee;
+
+  function openFocusForIndex(idx: number) {
+    setActiveIndex(idx);
+    setIsFlipped(false);
+    setDragTiltY(0);
+    setDragTiltX(0);
+    setViewMode("focus");
+  }
+
+  function stepGarment(delta: number) {
+    if (!products.length) return;
+    setActiveIndex((prev) => (prev + delta + products.length) % products.length);
+    setIsFlipped(false);
+    setDragTiltY(0);
+    setDragTiltX(0);
+  }
+
+  function scrollRack(delta: number) {
+    const el = rackTrackRef.current;
+    if (!el) return;
+    el.scrollBy({ left: delta * 260, behavior: "smooth" });
+  }
+
+  // Interactive 3D pointer drag handlers
+  function handle3DPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    dragStartRef.current = { x: e.clientX, y: e.clientY };
+    didDragMoveRef.current = false;
+    setIsDragging3D(true);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+
+  function handle3DPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (!isDragging3D || !dragStartRef.current) return;
+    const dx = e.clientX - dragStartRef.current.x;
+    const dy = e.clientY - dragStartRef.current.y;
+    if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
+      didDragMoveRef.current = true;
+    }
+    const clampedY = Math.max(-52, Math.min(52, dx * 0.35));
+    const clampedX = Math.max(-14, Math.min(14, -dy * 0.14));
+    setDragTiltY(clampedY);
+    setDragTiltX(clampedX);
+  }
+
+  function handle3DPointerUp(e: React.PointerEvent<HTMLDivElement>) {
+    if (!dragStartRef.current) return;
+    const dx = e.clientX - dragStartRef.current.x;
+    setIsDragging3D(false);
+    dragStartRef.current = null;
+    if (Math.abs(dx) > 78) {
+      setIsFlipped((prev) => !prev);
+    }
+    setDragTiltY(0);
+    setDragTiltX(0);
+  }
+
+  function handleAddToBag(openCheckoutImmediately = false) {
+    if (!activeProduct) return;
+    const avail = activeProduct.stock[selectedSize] || 0;
+    if (avail <= 0) return;
+
+    setCart((prev) => {
+      const idx = prev.findIndex(
+        (item) =>
+          item.productId === activeProduct.id && item.size === selectedSize
+      );
+      if (idx >= 0) {
+        const nextQty = Math.min(avail, prev[idx].quantity + 1);
+        const copy = [...prev];
+        copy[idx] = { ...copy[idx], quantity: nextQty };
+        return copy;
+      }
+      return [
+        ...prev,
+        {
+          productId: activeProduct.id,
+          slug: activeProduct.slug,
+          name: activeProduct.name,
+          colorName: activeProduct.colorName,
+          colorHex: activeProduct.colorHex,
+          size: selectedSize,
+          quantity: 1,
+          unitPricePkr: activeProduct.pricePkr,
+          frontImage: activeProduct.frontImage,
+        },
+      ];
+    });
+
+    trackPixelEvent("AddToCart", {
+      currency: settings.currency || "PKR",
+      value: activeProduct.pricePkr,
+      content_ids: [activeProduct.id],
+      content_name: `${activeProduct.name} — ${activeProduct.colorName}`,
+      content_type: "product",
+      num_items: 1,
+    });
+
+    setCheckoutError(null);
+    setCheckoutStep(openCheckoutImmediately ? "checkout" : "bag");
+    setBagOpen(true);
+
+    if (openCheckoutImmediately) {
+      trackPixelEvent("InitiateCheckout", {
+        currency: settings.currency || "PKR",
+        value: subtotal + activeProduct.pricePkr,
+        content_ids: [activeProduct.id],
+        num_items: bagCount + 1,
+      });
+    }
+  }
+
+  function updateQty(productId: string, size: GarmentSize, delta: number) {
+    setCart((prev) =>
+      prev
+        .map((item) => {
+          if (item.productId !== productId || item.size !== size) return item;
+          const prod = products.find((p) => p.id === productId);
+          const maxStock = prod ? prod.stock[size] || 10 : 10;
+          const next = item.quantity + delta;
+          if (next <= 0) return null;
+          return { ...item, quantity: Math.min(maxStock, next) };
+        })
+        .filter(Boolean) as CartItem[]
+    );
+  }
+
+  function goToCheckout() {
+    setCheckoutError(null);
+    setCheckoutStep("checkout");
+    trackPixelEvent("InitiateCheckout", {
+      currency: settings.currency || "PKR",
+      value: grandTotal,
+      content_ids: cart.map((c) => c.productId),
+      num_items: bagCount,
+    });
+  }
+
+  async function handleCheckoutSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!cart.length) return;
+    setCheckoutError(null);
+    setIsSubmitting(true);
+
+    try {
+      const eventId = generateEventId("purchase");
+      const { fbp, fbc } = getMetaCookies();
+
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName,
+          phone,
+          email: email || undefined,
+          city,
+          address,
+          notes: notes || undefined,
+          items: cart.map((item) => ({
+            productId: item.productId,
+            size: item.size,
+            quantity: item.quantity,
+          })),
+          metaEventId: eventId,
+          eventSourceUrl: window.location.href,
+          fbp,
+          fbc,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setCheckoutError(data.error || "Could not place order. Please try again.");
+        setIsSubmitting(false);
+        return;
+      }
+
+      const order = data.order as OrderRecord;
+      setPlacedOrder(order);
+      setCart([]);
+      setCheckoutStep("done");
+
+      // Fire browser Meta Pixel Purchase with EXACT SAME event_id (server CAPI already sent!)
+      trackPixelEvent(
+        "Purchase",
+        {
+          currency: settings.currency || "PKR",
+          value: order.totalPkr,
+          content_ids: order.items.map((it) => it.productId),
+          content_name: order.items
+            .map((it) => `${it.name} ${it.colorName}`)
+            .join(", "),
+          content_type: "product",
+          num_items: order.items.reduce((acc, it) => acc + it.quantity, 0),
+          order_id: order.orderCode,
+        },
+        eventId,
+        true
+      );
+
+      // Refresh live stock counts silently
+      fetch("/api/products")
+        .then((r) => r.json())
+        .then((d) => {
+          if (Array.isArray(d.products)) setProducts(d.products);
+        })
+        .catch(() => {});
+    } catch {
+      setCheckoutError("Network error. Please check your connection and retry.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleTrackLookup(e: React.FormEvent) {
+    e.preventDefault();
+    setTrackError(null);
+    setTrackedOrder(null);
+    setTrackLoading(true);
+    try {
+      const res = await fetch(
+        `/api/orders?code=${encodeURIComponent(trackCode)}&phone=${encodeURIComponent(
+          trackPhone
+        )}`
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setTrackError(data.error || "Order not found.");
+      } else {
+        setTrackedOrder(data.order);
+      }
+    } catch {
+      setTrackError("Could not reach server. Please retry.");
+    } finally {
+      setTrackLoading(false);
+    }
+  }
+
+  const whatsappUrl = useMemo(() => {
+    if (!placedOrder) return "";
+    const waDigits = formatWhatsAppNumber(settings.whatsappNumber);
+    if (!waDigits) return "";
+    const lines = [
+      `Assalam-o-Alaikum ${settings.brandName}!`,
+      `I just placed order *${placedOrder.orderCode}* (COD).`,
+      `Items: ${placedOrder.items
+        .map((i) => `${i.name} (${i.colorName}, ${i.size}) x${i.quantity}`)
+        .join(", ")}`,
+      `Total: ${formatPrice(placedOrder.totalPkr, settings.currency)}`,
+      `City: ${placedOrder.city}`,
+      `Please confirm my dispatch.`,
+    ];
+    return `https://wa.me/${waDigits}?text=${encodeURIComponent(lines.join("\n"))}`;
+  }, [placedOrder, settings.brandName, settings.currency, settings.whatsappNumber]);
+
+  const tickerPhrases = useMemo(() => {
+    return settings.announcementText
+      .split("·")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }, [settings.announcementText]);
+
+  const currentRotationY = (isFlipped ? 180 : 0) + dragTiltY;
+
+  if (!activeProduct) {
+    return (
+      <div className="kp-shell" style={{ padding: 60, textAlign: "center" }}>
+        <h1 style={{ fontFamily: "var(--font-serif)", fontSize: 36 }}>
+          {settings.brandName}
+        </h1>
+        <p style={{ marginTop: 12, color: "var(--ink-secondary)" }}>
+          No garments are currently on the rack. Add products inside{" "}
+          <Link href="/admin" style={{ textDecoration: "underline" }}>
+            Admin Dashboard
+          </Link>
+          .
+        </p>
+      </div>
+    );
+  }
+
+  const activeStockForSize = activeProduct.stock[selectedSize] || 0;
+
+  return (
+    <div className="kp-shell">
+      {/* Minimal Studio Header */}
+      <header className="kp-header">
+        <button
+          id="brand-home-btn"
+          className="kp-brand-btn"
+          onClick={() => setViewMode("rack")}
+          aria-label="KingPlus Home Rack"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/kingplus-logo.png"
+            alt={`${settings.brandName} — ${settings.tagline}`}
+            className="kp-brand-logo"
+          />
+        </button>
+
+        <div className="kp-header-center">
+          New Collection &nbsp;·&nbsp; Thermal Fabric Henley
+        </div>
+
+        <nav className="kp-header-actions" aria-label="Primary Navigation">
+          <button
+            id="open-size-guide-nav"
+            className="kp-nav-link"
+            onClick={() => setSizeGuideOpen(true)}
+          >
+            Size Guide
+          </button>
+          <button
+            id="open-track-order-nav"
+            className="kp-nav-link"
+            onClick={() => {
+              setTrackError(null);
+              setTrackedOrder(null);
+              setTrackOpen(true);
+            }}
+          >
+            Track Order
+          </button>
+          <Link href="/admin" className="kp-nav-link">
+            Admin
+          </Link>
+          <button
+            id="open-bag-btn"
+            className="kp-bag-btn"
+            onClick={() => {
+              setCheckoutStep("bag");
+              setBagOpen(true);
+            }}
+          >
+            <ShoppingBag size={15} strokeWidth={1.8} />
+            <span>Bag</span>
+            {bagCount > 0 && <span className="kp-bag-count">{bagCount}</span>}
+          </button>
+        </nav>
+      </header>
+
+      {/* Main 3D Studio Rack Stage */}
+      <main className="kp-stage">
+        <div className="kp-stage-eyebrow">
+          <div className="kp-stage-eyebrow-label">
+            {viewMode === "rack"
+              ? "Winter Studio Drop · Tap Any Garment To Inspect"
+              : `${String(activeIndex + 1).padStart(2, "0")} / ${String(
+                  products.length
+                ).padStart(2, "0")} · ${activeProduct.collectionName}`}
+          </div>
+          <h1 className="kp-stage-heading">
+            {viewMode === "rack"
+              ? "Thermal Fabric Henley Rack"
+              : `${activeProduct.colorName} Thermal Henley`}
+          </h1>
+
+          <div className="kp-mode-toggle" role="tablist" aria-label="View Mode">
+            <button
+              id="mode-rack-btn"
+              role="tab"
+              aria-selected={viewMode === "rack"}
+              className={`kp-mode-pill ${viewMode === "rack" ? "is-active" : ""}`}
+              onClick={() => setViewMode("rack")}
+            >
+              Rack View
+            </button>
+            <button
+              id="mode-focus-btn"
+              role="tab"
+              aria-selected={viewMode === "focus"}
+              className={`kp-mode-pill ${viewMode === "focus" ? "is-active" : ""}`}
+              onClick={() => setViewMode("focus")}
+            >
+              3D Studio View
+            </button>
+          </div>
+        </div>
+
+        {/* MODE 1: Interactive Clothes Rack Overview */}
+        {viewMode === "rack" ? (
+          <>
+            <section
+              className="kp-rack-viewport"
+              aria-label="Interactive Clothes Rack"
+            >
+              <button
+                id="rack-scroll-left"
+                className="kp-circle-arrow is-left"
+                onClick={() => scrollRack(-1)}
+                aria-label="Scroll rack left"
+              >
+                <ChevronLeft size={20} strokeWidth={1.6} />
+              </button>
+
+              <div className="kp-rack-rail-wrap">
+                <div className="kp-rack-bar" aria-hidden="true" />
+                <div className="kp-rack-track" ref={rackTrackRef}>
+                  {products.map((product, idx) => (
+                    <button
+                      key={product.id}
+                      id={`rack-item-${product.slug}`}
+                      className={`kp-hanger-slot ${
+                        idx === activeIndex ? "is-selected" : ""
+                      }`}
+                      onMouseEnter={() => setActiveIndex(idx)}
+                      onFocus={() => setActiveIndex(idx)}
+                      onClick={() => openFocusForIndex(idx)}
+                      aria-label={`Inspect ${product.colorName} ${product.name}`}
+                    >
+                      <div className="kp-hanger-garment">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={product.frontImage}
+                          alt={`${product.name} in ${product.colorName}`}
+                          className="kp-hanger-img"
+                        />
+                        <div className="kp-hangtag" aria-hidden="true">
+                          <span className="kp-hangtag-brand">KP</span>
+                          <span className="kp-hangtag-price">
+                            {product.pricePkr.toLocaleString("en-PK")}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="kp-hanger-meta">
+                        <div className="kp-hanger-color-row">
+                          <span
+                            className="kp-swatch-micro"
+                            style={{ backgroundColor: product.colorHex }}
+                          />
+                          <span>{product.colorName}</span>
+                        </div>
+                        <div className="kp-hanger-badge">
+                          {product.badge || product.fabricGsm}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+                <div className="kp-rack-floor-shadow" aria-hidden="true" />
+              </div>
+
+              <button
+                id="rack-scroll-right"
+                className="kp-circle-arrow is-right"
+                onClick={() => scrollRack(1)}
+                aria-label="Scroll rack right"
+              >
+                <ChevronRight size={20} strokeWidth={1.6} />
+              </button>
+            </section>
+
+            <div className="kp-rack-footer">
+              <div>
+                <div className="kp-rack-active-title">
+                  {activeProduct.colorName} {activeProduct.name}
+                </div>
+                <div className="kp-rack-active-sub">
+                  {formatPrice(activeProduct.pricePkr, settings.currency)} &nbsp;·&nbsp;{" "}
+                  {activeProduct.fabricGsm} &nbsp;·&nbsp; {activeProduct.composition}
+                </div>
+              </div>
+              <button
+                id="inspect-selected-btn"
+                className="kp-btn-compact"
+                onClick={() => openFocusForIndex(activeIndex)}
+              >
+                <span>Inspect garment</span>
+                <ArrowRight size={15} />
+              </button>
+            </div>
+          </>
+        ) : (
+          /* MODE 2: Focused 3D Studio View */
+          <section
+            className="kp-focus-stage"
+            aria-label="3D Garment Inspection"
+          >
+            <div className="kp-focus-visual">
+              <button
+                id="focus-prev-btn"
+                className="kp-circle-arrow is-left"
+                onClick={() => stepGarment(-1)}
+                aria-label="Previous colorway"
+              >
+                <ChevronLeft size={20} strokeWidth={1.6} />
+              </button>
+
+              {prevProduct && (
+                <button
+                  className="kp-dof-neighbor is-prev"
+                  onClick={() => stepGarment(-1)}
+                  aria-label={`View ${prevProduct.colorName}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={prevProduct.frontImage}
+                    alt={`${prevProduct.colorName} preview`}
+                  />
+                </button>
+              )}
+
+              {/* Interactive Drag-to-Turn 3D Garment Card */}
+              <div
+                id="garment-3d-stage"
+                className="kp-3d-wrap"
+                onPointerDown={handle3DPointerDown}
+                onPointerMove={handle3DPointerMove}
+                onPointerUp={handle3DPointerUp}
+                onPointerCancel={handle3DPointerUp}
+                onClick={() => {
+                  if (!didDragMoveRef.current) setIsFlipped((prev) => !prev);
+                }}
+              >
+                <div
+                  className={`kp-3d-card ${isDragging3D ? "is-dragging" : ""}`}
+                  style={{
+                    transform: `rotateX(${dragTiltX}deg) rotateY(${currentRotationY}deg)`,
+                  }}
+                >
+                  {/* Front Studio Hanger View */}
+                  <div className="kp-3d-face">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={activeProduct.frontImage}
+                      alt={`${activeProduct.name} ${activeProduct.colorName}`}
+                      className="kp-3d-front-img"
+                      draggable={false}
+                    />
+                  </div>
+
+                  {/* Flipped Back Face: Real Macro Waffle-Knit + Woven Spec Label */}
+                  <div className="kp-3d-face kp-3d-back">
+                    <div className="kp-macro-frame">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={activeProduct.detailImage}
+                        alt={`${activeProduct.colorName} waffle knit macro detail`}
+                        draggable={false}
+                      />
+                      <span className="kp-macro-label">
+                        Actual Fabric Macro · {activeProduct.colorName}
+                      </span>
+                    </div>
+                    <div className="kp-woven-tag">
+                      <div className="kp-woven-brand">{settings.brandName}</div>
+                      <div className="kp-woven-specs">
+                        {activeProduct.fabricGsm} · {activeProduct.composition}
+                        <br />
+                        Size {selectedSize}: Chest {activeSizeRow.chestCm} cm ·
+                        Length {activeSizeRow.lengthCm} cm
+                        <br />
+                        {activeProduct.fitNote}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  id="toggle-3d-flip-btn"
+                  type="button"
+                  className="kp-turn-hint"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsFlipped((prev) => !prev);
+                  }}
+                >
+                  <Rotate3d size={14} />
+                  <span>
+                    {isFlipped
+                      ? "Fabric Detail · Tap for Front"
+                      : "Front · Drag or Tap to Flip"}
+                  </span>
+                </button>
+              </div>
+
+              {nextProduct && (
+                <button
+                  className="kp-dof-neighbor is-next"
+                  onClick={() => stepGarment(1)}
+                  aria-label={`View ${nextProduct.colorName}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={nextProduct.frontImage}
+                    alt={`${nextProduct.colorName} preview`}
+                  />
+                </button>
+              )}
+
+              {/* Vertical Color Swatch Rail */}
+              <div
+                className="kp-color-rail"
+                role="group"
+                aria-label="Colorway selector"
+              >
+                {products.map((p, idx) => (
+                  <button
+                    key={p.id}
+                    id={`color-dot-${p.slug}`}
+                    title={p.colorName}
+                    aria-label={`Select color ${p.colorName}`}
+                    className={`kp-color-rail-dot ${
+                      idx === activeIndex ? "is-active" : ""
+                    }`}
+                    onClick={() => openFocusForIndex(idx)}
+                  >
+                    <span style={{ backgroundColor: p.colorHex }} />
+                  </button>
+                ))}
+              </div>
+
+              <button
+                id="focus-next-btn"
+                className="kp-circle-arrow is-right"
+                onClick={() => stepGarment(1)}
+                aria-label="Next colorway"
+              >
+                <ChevronRight size={20} strokeWidth={1.6} />
+              </button>
+            </div>
+
+            {/* Product Details & Quick Buy Panel */}
+            <aside className="kp-detail-panel">
+              <div className="kp-detail-top">
+                <span>{activeProduct.colorName}</span>
+                <span>
+                  {activeProduct.badge ? activeProduct.badge : "In Stock"}
+                </span>
+              </div>
+
+              <h2 className="kp-detail-title">{activeProduct.name}</h2>
+              <div className="kp-detail-subtitle">
+                {activeProduct.fabricGsm} · {activeProduct.composition}
+              </div>
+
+              <div className="kp-price-row">
+                <span className="kp-price-main">
+                  {formatPrice(activeProduct.pricePkr, settings.currency)}
+                </span>
+                {activeProduct.comparePricePkr &&
+                  activeProduct.comparePricePkr > activeProduct.pricePkr && (
+                    <span className="kp-price-compare">
+                      {formatPrice(
+                        activeProduct.comparePricePkr,
+                        settings.currency
+                      )}
+                    </span>
+                  )}
+              </div>
+
+              <p className="kp-detail-desc">{activeProduct.description}</p>
+
+              <div className="kp-section-label-row">
+                <span className="kp-section-label">Size — {selectedSize}</span>
+                <button
+                  type="button"
+                  className="kp-text-link"
+                  onClick={() => setSizeGuideOpen(true)}
+                >
+                  <Ruler
+                    size={12}
+                    style={{ display: "inline", marginRight: 4, verticalAlign: -1 }}
+                  />
+                  Size Guide
+                </button>
+              </div>
+
+              <div className="kp-size-grid">
+                {GARMENT_SIZES.map((sz) => {
+                  const qty = activeProduct.stock[sz] || 0;
+                  return (
+                    <button
+                      key={sz}
+                      id={`size-pill-${sz}`}
+                      className={`kp-size-pill ${
+                        selectedSize === sz ? "is-active" : ""
+                      }`}
+                      disabled={qty <= 0}
+                      onClick={() => setSelectedSize(sz)}
+                    >
+                      {sz}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="kp-measure-line">
+                Chest {activeSizeRow.chestCm} cm · Length {activeSizeRow.lengthCm}{" "}
+                cm ·{" "}
+                {activeStockForSize > 0 && activeStockForSize <= 5
+                  ? `Only ${activeStockForSize} left`
+                  : activeStockForSize > 0
+                  ? `${activeStockForSize} available`
+                  : "Out of stock"}
+              </div>
+
+              <button
+                id="add-to-bag-btn"
+                className="kp-btn-primary"
+                disabled={activeStockForSize <= 0}
+                onClick={() => handleAddToBag(false)}
+              >
+                <ShoppingBag size={16} />
+                <span>
+                  {activeStockForSize > 0
+                    ? `Add to bag — ${formatPrice(
+                        activeProduct.pricePkr,
+                        settings.currency
+                      )}`
+                    : "Out of stock"}
+                </span>
+              </button>
+
+              <button
+                id="buy-now-cod-btn"
+                className="kp-btn-secondary"
+                disabled={activeStockForSize <= 0}
+                onClick={() => handleAddToBag(true)}
+              >
+                <span>Order Now · Cash on Delivery</span>
+              </button>
+
+              <div className="kp-trust-mini">
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  <Truck size={13} /> Free over{" "}
+                  {formatPrice(
+                    settings.freeShippingThresholdPkr,
+                    settings.currency
+                  )}
+                </span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  <ShieldCheck size={13} /> 7-day exchange
+                </span>
+              </div>
+            </aside>
+          </section>
+        )}
+      </main>
+
+      {/* Bottom Signature Scrolling Marquee */}
+      <div className="kp-ticker" aria-hidden="true">
+        <div className="kp-ticker-track">
+          {[...tickerPhrases, ...tickerPhrases, ...tickerPhrases, ...tickerPhrases].map(
+            (phrase, i) => (
+              <span className="kp-ticker-item" key={`${phrase}-${i}`}>
+                <span className="kp-ticker-dot" />
+                {phrase}
+              </span>
+            )
+          )}
+        </div>
+      </div>
+
+      {/* Concise Editorial Lookbook & Craft Section */}
+      <section className="kp-editorial">
+        <div className="kp-editorial-photo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/editorial-rack.jpg"
+            alt="KingPlus Thermal Fabric Henley studio rack lineup"
+          />
+        </div>
+        <div className="kp-editorial-copy">
+          <div className="kp-stage-eyebrow-label">Built For Real Wear</div>
+          <h2>Heavyweight warmth, effortless silhouette.</h2>
+          <p>
+            Every KingPlus Thermal Henley is knitted in 280 GSM combed cotton
+            waffle jersey—soft against the skin, structured across the
+            shoulders, and pre-shrunk for consistent sizing wash after wash.
+          </p>
+          <div className="kp-spec-list">
+            <div className="kp-spec-item">
+              <strong>280 GSM Waffle Knit</strong>
+              <span>Insulating texture that stays breathable all day.</span>
+            </div>
+            <div className="kp-spec-item">
+              <strong>Nationwide COD</strong>
+              <span>Pay cash at your doorstep anywhere in Pakistan.</span>
+            </div>
+            <div className="kp-spec-item">
+              <strong>7-Day Easy Exchange</strong>
+              <span>Wrong size? Quick hassle-free size swap.</span>
+            </div>
+            <div className="kp-spec-item">
+              <strong>Meta CAPI Verified</strong>
+              <span>Fast direct storefront with zero app bloat.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="kp-footer">
+        <div className="kp-footer-inner">
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/kingplus-logo.png"
+              alt="KingPlus"
+              style={{ height: 40, width: "auto" }}
+            />
+            <div style={{ fontSize: 12, color: "var(--ink-secondary)" }}>
+              © {new Date().getFullYear()} {settings.brandName}. All rights reserved.
+            </div>
+          </div>
+          <div className="kp-footer-links">
+            <button onClick={() => { setViewMode("rack"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+              Studio Rack
+            </button>
+            <button onClick={() => setSizeGuideOpen(true)}>Size Guide</button>
+            <button onClick={() => setTrackOpen(true)}>Track Order</button>
+            <Link href="/admin">Admin Dashboard</Link>
+          </div>
+        </div>
+      </footer>
+
+      {/* ==================== BAG & CHECKOUT DRAWER ==================== */}
+      {bagOpen && (
+        <div
+          className="kp-overlay"
+          onClick={() => setBagOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Shopping Bag"
+        >
+          <div className="kp-drawer" onClick={(e) => e.stopPropagation()}>
+            <div className="kp-drawer-header">
+              <div className="kp-drawer-title">
+                {checkoutStep === "bag"
+                  ? `Your Bag (${bagCount})`
+                  : checkoutStep === "checkout"
+                  ? "Cash on Delivery"
+                  : "Order Confirmed"}
+              </div>
+              <button
+                className="kp-icon-btn"
+                onClick={() => setBagOpen(false)}
+                aria-label="Close drawer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {checkoutStep === "bag" && (
+              <>
+                <div className="kp-drawer-body">
+                  {cart.length === 0 ? (
+                    <div
+                      style={{
+                        textAlign: "center",
+                        padding: "60px 20px",
+                        color: "var(--ink-secondary)",
+                      }}
+                    >
+                      <ShoppingBag size={36} strokeWidth={1.3} style={{ margin: "0 auto 12px", opacity: 0.4 }} />
+                      <p>Your bag is empty.</p>
+                      <button
+                        className="kp-btn-compact"
+                        style={{ marginTop: 18 }}
+                        onClick={() => {
+                          setBagOpen(false);
+                          setViewMode("rack");
+                        }}
+                      >
+                        Explore the rack
+                      </button>
+                    </div>
+                  ) : (
+                    cart.map((item) => (
+                      <div
+                        className="kp-cart-item"
+                        key={`${item.productId}-${item.size}`}
+                      >
+                        <div className="kp-cart-thumb">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={item.frontImage} alt={item.name} />
+                        </div>
+                        <div>
+                          <div
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "flex-start",
+                              gap: 8,
+                            }}
+                          >
+                            <div>
+                              <div style={{ fontWeight: 600, fontSize: 14 }}>
+                                {item.name}
+                              </div>
+                              <div
+                                style={{
+                                  fontSize: 12,
+                                  color: "var(--ink-secondary)",
+                                  marginTop: 2,
+                                }}
+                              >
+                                {item.colorName} · Size {item.size}
+                              </div>
+                            </div>
+                            <button
+                              aria-label="Remove item"
+                              onClick={() =>
+                                updateQty(item.productId, item.size, -item.quantity)
+                              }
+                              style={{ color: "var(--ink-muted)" }}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              marginTop: 12,
+                            }}
+                          >
+                            <div className="kp-qty-bar">
+                              <button
+                                onClick={() =>
+                                  updateQty(item.productId, item.size, -1)
+                                }
+                                aria-label="Decrease quantity"
+                              >
+                                <Minus size={12} />
+                              </button>
+                              <span>{item.quantity}</span>
+                              <button
+                                onClick={() =>
+                                  updateQty(item.productId, item.size, 1)
+                                }
+                                aria-label="Increase quantity"
+                              >
+                                <Plus size={12} />
+                              </button>
+                            </div>
+                            <div style={{ fontWeight: 700, fontSize: 13.5 }}>
+                              {formatPrice(
+                                item.unitPricePkr * item.quantity,
+                                settings.currency
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {cart.length > 0 && (
+                  <div className="kp-drawer-footer">
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontSize: 13,
+                        color: "var(--ink-secondary)",
+                        marginBottom: 6,
+                      }}
+                    >
+                      <span>Subtotal</span>
+                      <span>{formatPrice(subtotal, settings.currency)}</span>
+                    </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontSize: 13,
+                        color: "var(--ink-secondary)",
+                        marginBottom: 10,
+                      }}
+                    >
+                      <span>Delivery</span>
+                      <span>
+                        {shippingFee === 0
+                          ? "FREE"
+                          : formatPrice(shippingFee, settings.currency)}
+                      </span>
+                    </div>
+                    {shippingFee > 0 && (
+                      <div
+                        style={{
+                          fontSize: 11.5,
+                          color: "var(--accent-olive)",
+                          marginBottom: 12,
+                        }}
+                      >
+                        Add{" "}
+                        {formatPrice(
+                          settings.freeShippingThresholdPkr - subtotal,
+                          settings.currency
+                        )}{" "}
+                        more for FREE nationwide delivery.
+                      </div>
+                    )}
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontWeight: 700,
+                        fontSize: 16,
+                        marginBottom: 12,
+                      }}
+                    >
+                      <span>Total (COD)</span>
+                      <span>{formatPrice(grandTotal, settings.currency)}</span>
+                    </div>
+                    <button
+                      id="proceed-checkout-btn"
+                      className="kp-btn-primary"
+                      style={{ marginTop: 0 }}
+                      onClick={goToCheckout}
+                    >
+                      Proceed to COD Checkout
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+
+            {checkoutStep === "checkout" && (
+              <form
+                onSubmit={handleCheckoutSubmit}
+                style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}
+              >
+                <div className="kp-drawer-body">
+                  {checkoutError && (
+                    <div className="kp-error-box">{checkoutError}</div>
+                  )}
+                  <div className="kp-field">
+                    <label htmlFor="co-name">Full Name *</label>
+                    <input
+                      id="co-name"
+                      className="kp-input"
+                      required
+                      placeholder="e.g. Bilal Ahmed"
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                    />
+                  </div>
+                  <div className="kp-form-row">
+                    <div className="kp-field">
+                      <label htmlFor="co-phone">Mobile Number *</label>
+                      <input
+                        id="co-phone"
+                        className="kp-input"
+                        required
+                        placeholder="0300-1234567"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                      />
+                    </div>
+                    <div className="kp-field">
+                      <label htmlFor="co-city">City *</label>
+                      <input
+                        id="co-city"
+                        className="kp-input"
+                        required
+                        placeholder="Lahore / Karachi"
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="kp-field">
+                    <label htmlFor="co-address">Complete Delivery Address *</label>
+                    <textarea
+                      id="co-address"
+                      className="kp-textarea"
+                      rows={3}
+                      required
+                      placeholder="House/Street, Block/Sector, Landmark"
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                    />
+                  </div>
+                  <div className="kp-field">
+                    <label htmlFor="co-email">Email (Optional)</label>
+                    <input
+                      id="co-email"
+                      type="email"
+                      className="kp-input"
+                      placeholder="you@example.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </div>
+                  <div className="kp-field">
+                    <label htmlFor="co-notes">Order Note (Optional)</label>
+                    <input
+                      id="co-notes"
+                      className="kp-input"
+                      placeholder="Any delivery timing instruction"
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="kp-drawer-footer">
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      fontSize: 14,
+                      fontWeight: 700,
+                      marginBottom: 10,
+                    }}
+                  >
+                    <span>Pay on Delivery</span>
+                    <span>{formatPrice(grandTotal, settings.currency)}</span>
+                  </div>
+                  <button
+                    id="place-order-btn"
+                    type="submit"
+                    className="kp-btn-primary"
+                    style={{ marginTop: 0 }}
+                    disabled={isSubmitting}
+                  >
+                    {isSubmitting ? "Placing Order..." : "Confirm COD Order"}
+                  </button>
+                  <button
+                    type="button"
+                    className="kp-btn-secondary"
+                    onClick={() => setCheckoutStep("bag")}
+                  >
+                    ← Back to Bag
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {checkoutStep === "done" && placedOrder && (
+              <div className="kp-drawer-body" style={{ textAlign: "center", paddingTop: 42 }}>
+                <div
+                  style={{
+                    width: 56,
+                    height: 56,
+                    borderRadius: "50%",
+                    background: "var(--status-delivered-bg)",
+                    color: "var(--status-delivered)",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginBottom: 16,
+                  }}
+                >
+                  <Check size={28} strokeWidth={2.2} />
+                </div>
+                <h3 style={{ fontFamily: "var(--font-serif)", fontSize: 30 }}>
+                  Thank you, {placedOrder.customerName.split(" ")[0]}!
+                </h3>
+                <p
+                  style={{
+                    marginTop: 8,
+                    fontSize: 13.5,
+                    color: "var(--ink-secondary)",
+                  }}
+                >
+                  Your Cash on Delivery order has been received and reserved.
+                </p>
+
+                <div
+                  style={{
+                    marginTop: 22,
+                    padding: 18,
+                    borderRadius: "var(--radius-md)",
+                    background: "var(--bg-studio)",
+                    border: "1px solid var(--border-hairline)",
+                    textAlign: "left",
+                    fontSize: 13,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                    <span style={{ color: "var(--ink-muted)" }}>Order Code</span>
+                    <strong>{placedOrder.orderCode}</strong>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                    <span style={{ color: "var(--ink-muted)" }}>City</span>
+                    <span>{placedOrder.city}</span>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                    <span style={{ color: "var(--ink-muted)" }}>Payment</span>
+                    <span>Cash on Delivery</span>
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      paddingTop: 8,
+                      marginTop: 8,
+                      borderTop: "1px solid var(--border-hairline)",
+                      fontWeight: 700,
+                    }}
+                  >
+                    <span>Total Payable</span>
+                    <span>
+                      {formatPrice(placedOrder.totalPkr, settings.currency)}
+                    </span>
+                  </div>
+                </div>
+
+                {whatsappUrl && (
+                  <a
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="kp-whatsapp-btn"
+                  >
+                    <MessageCircle size={17} />
+                    Confirm Faster on WhatsApp
+                  </a>
+                )}
+
+                <button
+                  className="kp-btn-secondary"
+                  style={{ marginTop: 12 }}
+                  onClick={() => setBagOpen(false)}
+                >
+                  Continue Browsing
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== SIZE GUIDE MODAL ==================== */}
+      {sizeGuideOpen && (
+        <div
+          className="kp-overlay is-center"
+          onClick={() => setSizeGuideOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Size Guide"
+        >
+          <div className="kp-modal" onClick={(e) => e.stopPropagation()}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+              }}
+            >
+              <h3 style={{ fontFamily: "var(--font-serif)", fontSize: 28 }}>
+                Henley Size Guide
+              </h3>
+              <button
+                className="kp-icon-btn"
+                onClick={() => setSizeGuideOpen(false)}
+                aria-label="Close size guide"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p
+              style={{
+                marginTop: 6,
+                fontSize: 13,
+                color: "var(--ink-secondary)",
+              }}
+            >
+              All measurements are in centimeters (cm) taken flat. Between sizes?
+              Size up for a relaxed layered look.
+            </p>
+            <table className="kp-table">
+              <thead>
+                <tr>
+                  <th>Size</th>
+                  <th>Chest (cm)</th>
+                  <th>Length (cm)</th>
+                  <th>Shoulder (cm)</th>
+                  <th>Sleeve (cm)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {SIZE_GUIDE_ROWS.map((row) => (
+                  <tr key={row.size}>
+                    <td>
+                      <strong>{row.size}</strong>
+                    </td>
+                    <td>{row.chestCm}</td>
+                    <td>{row.lengthCm}</td>
+                    <td>{row.shoulderCm}</td>
+                    <td>{row.sleeveCm}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TRACK ORDER MODAL ==================== */}
+      {trackOpen && (
+        <div
+          className="kp-overlay is-center"
+          onClick={() => setTrackOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Track Order"
+        >
+          <div className="kp-modal" onClick={(e) => e.stopPropagation()}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+              }}
+            >
+              <h3 style={{ fontFamily: "var(--font-serif)", fontSize: 28 }}>
+                Track Your Order
+              </h3>
+              <button
+                className="kp-icon-btn"
+                onClick={() => setTrackOpen(false)}
+                aria-label="Close track modal"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleTrackLookup} style={{ marginTop: 14 }}>
+              {trackError && <div className="kp-error-box">{trackError}</div>}
+              <div className="kp-form-row">
+                <div className="kp-field">
+                  <label htmlFor="tk-code">Order Code</label>
+                  <input
+                    id="tk-code"
+                    className="kp-input"
+                    required
+                    placeholder="KP-1001"
+                    value={trackCode}
+                    onChange={(e) => setTrackCode(e.target.value)}
+                  />
+                </div>
+                <div className="kp-field">
+                  <label htmlFor="tk-phone">Last 4 Phone Digits</label>
+                  <input
+                    id="tk-phone"
+                    className="kp-input"
+                    required
+                    placeholder="4567"
+                    value={trackPhone}
+                    onChange={(e) => setTrackPhone(e.target.value)}
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                className="kp-btn-primary"
+                style={{ marginTop: 4 }}
+                disabled={trackLoading}
+              >
+                <Package size={16} />
+                <span>{trackLoading ? "Checking..." : "Check Status"}</span>
+              </button>
+            </form>
+
+            {trackedOrder && (
+              <div
+                style={{
+                  marginTop: 18,
+                  padding: 16,
+                  borderRadius: "var(--radius-md)",
+                  background: "var(--bg-studio)",
+                  border: "1px solid var(--border-hairline)",
+                  fontSize: 13,
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    marginBottom: 10,
+                  }}
+                >
+                  <strong>{trackedOrder.orderCode}</strong>
+                  <span
+                    className={`kp-status-badge kp-status-${trackedOrder.status}`}
+                  >
+                    {ORDER_STATUS_LABELS[trackedOrder.status]}
+                  </span>
+                </div>
+                <div>City: {trackedOrder.city}</div>
+                <div>
+                  Total: {formatPrice(trackedOrder.totalPkr, settings.currency)}
+                </div>
+                {trackedOrder.courierName && (
+                  <div style={{ marginTop: 4 }}>
+                    Courier: {trackedOrder.courierName}
+                    {trackedOrder.trackingCode
+                      ? ` · Tracking: ${trackedOrder.trackingCode}`
+                      : ""}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
