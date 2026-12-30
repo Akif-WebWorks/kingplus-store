@@ -128,15 +128,15 @@ img {
   position: sticky;
   top: 0;
   z-index: 40;
-  height: 70px;
-  padding: 0 clamp(18px, 4vw, 48px);
+  height: 82px;
+  padding: 0 clamp(16px, 4vw, 48px);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   background: rgba(245, 243, 238, 0.94);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid rgba(23, 22, 20, 0.06);
+  border-bottom: 1px solid rgba(23, 22, 20, 0.07);
 }
 
 .kp-brand-btn {
@@ -152,7 +152,7 @@ img {
 }
 
 .kp-brand-logo {
-  height: 44px;
+  height: 62px;
   width: auto;
   object-fit: contain;
 }
@@ -773,85 +773,132 @@ img {
   pointer-events: auto;
 }
 
-.kp-macro-frame {
-  position: relative;
+.kp-back-grid {
   flex: 1;
-  border-radius: 14px;
-  overflow: hidden;
-  border: 1px solid var(--border-hairline);
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 10px;
+  min-height: 0;
 }
 
-.kp-macro-frame img {
+.kp-back-tile {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-studio);
+}
+
+.kp-back-tile img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
 }
 
 .kp-macro-label {
   position: absolute;
-  bottom: 10px;
-  left: 10px;
-  padding: 5px 10px;
+  bottom: 8px;
+  left: 8px;
+  padding: 4px 9px;
   border-radius: var(--radius-pill);
-  background: rgba(23, 22, 20, 0.78);
+  background: rgba(23, 22, 20, 0.8);
   color: #fff;
-  font-size: 9.5px;
+  font-size: 9px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   font-weight: 600;
 }
 
 .kp-woven-tag {
-  margin-top: 14px;
-  padding: 14px;
+  margin-top: 10px;
+  padding: 10px 12px;
   border-radius: 12px;
   background: var(--bg-studio);
-  border: 1px dashed rgba(23, 22, 20, 0.22);
+  border: 1px dashed rgba(23, 22, 20, 0.24);
   text-align: center;
 }
 
-.kp-woven-brand {
-  font-family: var(--font-serif);
-  font-size: 19px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  font-weight: 600;
+.kp-woven-crest {
+  height: 30px;
+  width: auto;
+  margin: 0 auto 4px;
+  object-fit: contain;
 }
 
 .kp-woven-specs {
-  margin-top: 6px;
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--ink-secondary);
-  line-height: 1.55;
+  line-height: 1.45;
 }
 
-/* Under-garment hint pill */
+/* Under-garment hint pill & mobile-safe column wrapper */
+.kp-3d-column {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
 .kp-turn-hint {
-  position: absolute;
-  bottom: -14px;
-  left: 50%;
-  transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 14px;
+  padding: 8px 16px;
   border-radius: var(--radius-pill);
-  background: rgba(255, 253, 249, 0.9);
-  border: 1px solid var(--border-hairline);
+  background: rgba(255, 253, 249, 0.94);
+  border: 1px solid var(--border-strong);
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--ink-secondary);
+  color: var(--ink-primary);
   white-space: nowrap;
   box-shadow: var(--shadow-soft);
-  z-index: 16;
   transition: background 0.2s ease, color 0.2s ease;
 }
 
 .kp-turn-hint:hover {
   background: var(--ink-primary);
   color: var(--ink-inverse);
+}
+
+/* Mobile Rack Pagination Dots */
+.kp-rack-dots {
+  display: none;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  margin-top: 2px;
+  margin-bottom: 10px;
+}
+
+.kp-rack-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(23, 22, 20, 0.22);
+  transition: all 0.22s ease;
+}
+
+.kp-rack-dot.is-active {
+  width: 22px;
+  border-radius: var(--radius-pill);
+  background: var(--ink-primary);
+}
+
+.kp-mobile-icon-btn {
+  display: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-primary);
 }
 
 /* Right Product Detail Panel */
@@ -1580,27 +1627,71 @@ img {
    Responsive Tweaks
    ===================================================================== */
 
+@media (max-width: 1180px) {
+  .kp-rack-track {
+    justify-content: flex-start;
+    padding-left: 58px;
+    padding-right: 58px;
+    gap: 14px;
+  }
+  .kp-hanger-slot {
+    flex: 0 0 190px;
+  }
+}
+
 @media (max-width: 960px) {
+  .kp-header {
+    height: 76px;
+    grid-template-columns: auto 1fr;
+  }
+  .kp-brand-logo {
+    height: 54px;
+  }
   .kp-header-center {
     display: none;
   }
-  .kp-header {
-    grid-template-columns: auto 1fr;
-  }
   .kp-focus-stage {
     grid-template-columns: 1fr;
-    gap: 28px;
+    gap: 20px;
+    padding: 8px 18px 22px;
   }
   .kp-focus-visual {
-    min-height: 360px;
+    flex-direction: column;
+    min-height: 0;
+    padding: 12px 46px 8px;
+    gap: 16px;
+  }
+  .kp-focus-visual .kp-circle-arrow.is-left {
+    left: 2px;
+    top: 42%;
+  }
+  .kp-focus-visual .kp-circle-arrow.is-right {
+    right: 2px;
+    top: 42%;
   }
   .kp-dof-neighbor {
     display: none;
   }
+  /* Turn vertical color rail into clean centered horizontal pill bar below garment */
   .kp-color-rail {
-    right: 6px;
-    gap: 9px;
-    padding: 9px 6px;
+    position: relative;
+    right: auto;
+    top: auto;
+    transform: none;
+    flex-direction: row;
+    padding: 8px 14px;
+    gap: 10px;
+  }
+  .kp-3d-wrap {
+    width: min(76vw, 310px);
+  }
+  .kp-detail-panel {
+    max-width: 560px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .kp-rack-dots {
+    display: flex;
   }
   .kp-editorial {
     grid-template-columns: 1fr;
@@ -1611,20 +1702,88 @@ img {
 }
 
 @media (max-width: 600px) {
+  .kp-header {
+    height: 70px;
+    padding: 0 14px;
+  }
+  .kp-brand-logo {
+    height: 48px;
+  }
   .kp-nav-link {
     display: none;
   }
+  .kp-mobile-icon-btn {
+    display: inline-flex;
+  }
+  .kp-bag-btn {
+    padding: 7px 12px;
+    font-size: 11.5px;
+  }
+  .kp-stage {
+    min-height: auto;
+    padding-bottom: 20px;
+  }
+  .kp-stage-eyebrow {
+    padding: 16px 14px 4px;
+  }
+  .kp-stage-heading {
+    font-size: 28px;
+  }
+  .kp-rack-viewport {
+    padding: 14px 0 8px;
+  }
+  .kp-rack-bar {
+    top: 12px;
+    left: 2%;
+    right: 2%;
+    height: 8px;
+  }
   .kp-rack-track {
     justify-content: flex-start;
-    padding-left: 26px;
-    padding-right: 26px;
+    padding: 4px 19vw 16px;
+    gap: 10px;
   }
   .kp-hanger-slot {
-    flex: 0 0 66vw;
+    flex: 0 0 62vw;
+  }
+  .kp-hangtag {
+    width: 44px;
+    right: 15%;
+    top: 22%;
   }
   .kp-rack-footer {
     flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+    padding: 0 18px;
+    gap: 12px;
+  }
+  .kp-rack-footer .kp-btn-compact {
+    justify-content: center;
+    width: 100%;
+    padding: 13px 20px;
+  }
+  .kp-focus-visual {
+    padding: 10px 42px 6px;
+  }
+  .kp-3d-wrap {
+    width: min(74vw, 272px);
+  }
+  .kp-turn-hint {
+    font-size: 9.5px;
+    padding: 7px 13px;
+  }
+  .kp-detail-panel {
+    padding: 20px 18px;
+    border-radius: var(--radius-md);
+  }
+  .kp-detail-title {
+    font-size: 30px;
+  }
+  .kp-trust-mini {
+    flex-direction: column;
     align-items: flex-start;
+    gap: 6px;
   }
   .kp-spec-list {
     grid-template-columns: 1fr;
@@ -1633,10 +1792,29 @@ img {
     grid-template-columns: 1fr;
   }
   .kp-circle-arrow {
-    width: 38px;
-    height: 38px;
+    width: 36px;
+    height: 36px;
+  }
+  .kp-editorial {
+    padding: 36px 18px;
+  }
+  .kp-footer-inner {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .kp-footer-links {
+    justify-content: center;
   }
   .kp-admin-stats {
     grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .kp-stat-card {
+    padding: 14px;
+  }
+  .kp-stat-value {
+    font-size: 24px;
   }
 }
+

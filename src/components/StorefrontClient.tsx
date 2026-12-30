@@ -435,6 +435,55 @@ export function StorefrontClient({
 
   const currentRotationY = (isFlipped ? 180 : 0) + dragTiltY;
 
+  function withV2(src: string): string {
+    if (!src) return src;
+    if (src.startsWith("/images/") && !src.includes("?v=")) {
+      return `${src}?v=2`;
+    }
+    return src;
+  }
+
+  function getPlacketImage(prod: Product): string {
+    if (prod.detailImage.includes("-detail.jpg")) {
+      return withV2(prod.detailImage.replace("-detail.jpg", "-placket.jpg"));
+    }
+    return withV2(prod.detailImage);
+  }
+
+  function handleRackScroll() {
+    const el = rackTrackRef.current;
+    if (!el || !products.length) return;
+    const center = el.scrollLeft + el.clientWidth / 2;
+    let closest = 0;
+    let minDist = Infinity;
+    Array.from(el.children).forEach((child, idx) => {
+      const node = child as HTMLElement;
+      const mid = node.offsetLeft + node.offsetWidth / 2;
+      const d = Math.abs(mid - center);
+      if (d < minDist) {
+        minDist = d;
+        closest = idx;
+      }
+    });
+    if (closest !== activeIndex && closest < products.length) {
+      setActiveIndex(closest);
+    }
+  }
+
+  function scrollToRackIndex(idx: number) {
+    setActiveIndex(idx);
+    const el = rackTrackRef.current;
+    if (!el) return;
+    const child = el.children[idx] as HTMLElement | undefined;
+    if (child) {
+      child.scrollIntoView({
+        behavior: "smooth",
+        inline: "center",
+        block: "nearest",
+      });
+    }
+  }
+
   if (!activeProduct) {
     return (
       <div className="kp-shell" style={{ padding: 60, textAlign: "center" }}>
@@ -466,7 +515,7 @@ export function StorefrontClient({
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/images/kingplus-logo.png"
+            src={withV2("/images/kingplus-logo.png")}
             alt={`${settings.brandName} — ${settings.tagline}`}
             className="kp-brand-logo"
           />
@@ -498,6 +547,17 @@ export function StorefrontClient({
           <Link href="/admin" className="kp-nav-link">
             Admin
           </Link>
+          <button
+            className="kp-mobile-icon-btn"
+            aria-label="Track Order"
+            onClick={() => {
+              setTrackError(null);
+              setTrackedOrder(null);
+              setTrackOpen(true);
+            }}
+          >
+            <Package size={16} strokeWidth={1.8} />
+          </button>
           <button
             id="open-bag-btn"
             className="kp-bag-btn"
@@ -569,7 +629,11 @@ export function StorefrontClient({
 
               <div className="kp-rack-rail-wrap">
                 <div className="kp-rack-bar" aria-hidden="true" />
-                <div className="kp-rack-track" ref={rackTrackRef}>
+                <div
+                  className="kp-rack-track"
+                  ref={rackTrackRef}
+                  onScroll={handleRackScroll}
+                >
                   {products.map((product, idx) => (
                     <button
                       key={product.id}
@@ -585,7 +649,7 @@ export function StorefrontClient({
                       <div className="kp-hanger-garment">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                          src={product.frontImage}
+                          src={withV2(product.frontImage)}
                           alt={`${product.name} in ${product.colorName}`}
                           className="kp-hanger-img"
                         />
@@ -624,6 +688,19 @@ export function StorefrontClient({
                 <ChevronRight size={20} strokeWidth={1.6} />
               </button>
             </section>
+
+            {/* Mobile / Tablet Swipe Indicator Dots */}
+            <div className="kp-rack-dots" role="tablist" aria-label="Rack Colorways">
+              {products.map((p, idx) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-label={`Focus ${p.colorName}`}
+                  className={`kp-rack-dot ${idx === activeIndex ? "is-active" : ""}`}
+                  onClick={() => scrollToRackIndex(idx)}
+                />
+              ))}
+            </div>
 
             <div className="kp-rack-footer">
               <div>
@@ -669,65 +746,82 @@ export function StorefrontClient({
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={prevProduct.frontImage}
+                    src={withV2(prevProduct.frontImage)}
                     alt={`${prevProduct.colorName} preview`}
                   />
                 </button>
               )}
 
-              {/* Interactive Drag-to-Turn 3D Garment Card */}
-              <div
-                id="garment-3d-stage"
-                className="kp-3d-wrap"
-                onPointerDown={handle3DPointerDown}
-                onPointerMove={handle3DPointerMove}
-                onPointerUp={handle3DPointerUp}
-                onPointerCancel={handle3DPointerUp}
-                onClick={() => {
-                  if (!didDragMoveRef.current) setIsFlipped((prev) => !prev);
-                }}
-              >
+              {/* Interactive Drag-to-Turn 3D Garment Column */}
+              <div className="kp-3d-column">
                 <div
-                  className={`kp-3d-card ${isDragging3D ? "is-dragging" : ""} ${
-                    isFlipped ? "is-flipped" : ""
-                  }`}
-                  style={{
-                    transform: `rotateX(${dragTiltX}deg) rotateY(${currentRotationY}deg)`,
+                  id="garment-3d-stage"
+                  className="kp-3d-wrap"
+                  onPointerDown={handle3DPointerDown}
+                  onPointerMove={handle3DPointerMove}
+                  onPointerUp={handle3DPointerUp}
+                  onPointerCancel={handle3DPointerUp}
+                  onClick={() => {
+                    if (!didDragMoveRef.current) setIsFlipped((prev) => !prev);
                   }}
                 >
-                  {/* Front Studio Hanger View */}
-                  <div className="kp-3d-face">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={activeProduct.frontImage}
-                      alt={`${activeProduct.name} ${activeProduct.colorName}`}
-                      className="kp-3d-front-img"
-                      draggable={false}
-                    />
-                  </div>
-
-                  {/* Flipped Back Face: Real Macro Waffle-Knit + Woven Spec Label */}
-                  <div className="kp-3d-face kp-3d-back">
-                    <div className="kp-macro-frame">
+                  <div
+                    className={`kp-3d-card ${isDragging3D ? "is-dragging" : ""} ${
+                      isFlipped ? "is-flipped" : ""
+                    }`}
+                    style={{
+                      transform: `rotateX(${dragTiltX}deg) rotateY(${currentRotationY}deg)`,
+                    }}
+                  >
+                    {/* Front Studio Hanger View */}
+                    <div className="kp-3d-face">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={activeProduct.detailImage}
-                        alt={`${activeProduct.colorName} waffle knit macro detail`}
+                        src={withV2(activeProduct.frontImage)}
+                        alt={`${activeProduct.name} ${activeProduct.colorName}`}
+                        className="kp-3d-front-img"
                         draggable={false}
                       />
-                      <span className="kp-macro-label">
-                        Actual Fabric Macro · {activeProduct.colorName}
-                      </span>
                     </div>
-                    <div className="kp-woven-tag">
-                      <div className="kp-woven-brand">{settings.brandName}</div>
-                      <div className="kp-woven-specs">
-                        {activeProduct.fabricGsm} · {activeProduct.composition}
-                        <br />
-                        Size {selectedSize}: Chest {activeSizeRow.chestCm} cm ·
-                        Length {activeSizeRow.lengthCm} cm
-                        <br />
-                        {activeProduct.fitNote}
+
+                    {/* Flipped Back Face: Crisp 2-Photo Detail Card + Woven KingPlus Crest */}
+                    <div className="kp-3d-face kp-3d-back">
+                      <div className="kp-back-grid">
+                        <div className="kp-back-tile">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={getPlacketImage(activeProduct)}
+                            alt={`${activeProduct.colorName} collar and 3-button placket detail`}
+                            draggable={false}
+                            onError={(e) => {
+                              e.currentTarget.src = withV2(activeProduct.detailImage);
+                            }}
+                          />
+                          <span className="kp-macro-label">Collar &amp; Placket</span>
+                        </div>
+                        <div className="kp-back-tile">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={withV2(activeProduct.detailImage)}
+                            alt={`${activeProduct.colorName} waffle knit fabric texture`}
+                            draggable={false}
+                          />
+                          <span className="kp-macro-label">280 GSM Waffle Knit</span>
+                        </div>
+                      </div>
+                      <div className="kp-woven-tag">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={withV2("/images/kingplus-logo.png")}
+                          alt={settings.brandName}
+                          className="kp-woven-crest"
+                        />
+                        <div className="kp-woven-specs">
+                          {activeProduct.composition} · {activeProduct.fitNote}
+                          <br />
+                          Size {selectedSize}: Chest {activeSizeRow.chestCm} cm ·
+                          Length {activeSizeRow.lengthCm} cm
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -745,8 +839,8 @@ export function StorefrontClient({
                   <Rotate3d size={14} />
                   <span>
                     {isFlipped
-                      ? "Fabric Detail · Tap for Front"
-                      : "Front · Drag or Tap to Flip"}
+                      ? "Details · Tap for Front"
+                      : "Front · Drag or Tap for Details"}
                   </span>
                 </button>
               </div>
@@ -759,7 +853,7 @@ export function StorefrontClient({
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={nextProduct.frontImage}
+                    src={withV2(nextProduct.frontImage)}
                     alt={`${nextProduct.colorName} preview`}
                   />
                 </button>
@@ -934,7 +1028,7 @@ export function StorefrontClient({
         <div className="kp-editorial-photo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/images/editorial-rack.jpg"
+            src={withV2("/images/editorial-rack.jpg")}
             alt="KingPlus Thermal Fabric Henley studio rack lineup"
           />
         </div>
@@ -973,9 +1067,9 @@ export function StorefrontClient({
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/images/kingplus-logo.png"
+              src={withV2("/images/kingplus-logo.png")}
               alt="KingPlus"
-              style={{ height: 40, width: "auto" }}
+              style={{ height: 50, width: "auto" }}
             />
             <div style={{ fontSize: 12, color: "var(--ink-secondary)" }}>
               © {new Date().getFullYear()} {settings.brandName}. All rights reserved.
