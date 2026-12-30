@@ -57,8 +57,7 @@ export function StorefrontClient({
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
   const didDragMoveRef = useRef<boolean>(false);
 
-  // Rack horizontal scroll ref
-  const rackTrackRef = useRef<HTMLDivElement | null>(null);
+  // Rack horizontal scroll refs are managed per collection group below
 
   // Cart & Drawers
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -189,11 +188,6 @@ export function StorefrontClient({
     setDragTiltX(0);
   }
 
-  function scrollRack(delta: number) {
-    const el = rackTrackRef.current;
-    if (!el) return;
-    el.scrollBy({ left: delta * 260, behavior: "smooth" });
-  }
 
   // Interactive 3D pointer drag handlers
   function handle3DPointerDown(e: React.PointerEvent<HTMLDivElement>) {
@@ -438,21 +432,84 @@ export function StorefrontClient({
   function withV2(src: string): string {
     if (!src) return src;
     if (src.startsWith("/images/") && !src.includes("?v=")) {
-      return `${src}?v=2`;
+      return `${src}?v=3`;
     }
     return src;
   }
 
+  function isIrishProduct(prod: Product): boolean {
+    return (
+      prod.id.startsWith("kp-irish-") ||
+      prod.collectionName.toLowerCase().includes("irish")
+    );
+  }
+
   function getPlacketImage(prod: Product): string {
+    if (isIrishProduct(prod)) {
+      return withV2("/images/products/irish-craft-button.jpg");
+    }
     if (prod.detailImage.includes("-detail.jpg")) {
       return withV2(prod.detailImage.replace("-detail.jpg", "-placket.jpg"));
     }
     return withV2(prod.detailImage);
   }
 
-  function handleRackScroll() {
-    const el = rackTrackRef.current;
-    if (!el || !products.length) return;
+  function getSecondaryDetailImage(prod: Product): string {
+    if (isIrishProduct(prod)) {
+      return withV2("/images/products/irish-craft-steam.jpg");
+    }
+    return withV2(prod.detailImage);
+  }
+
+  const collectionGroups = useMemo(() => {
+    const irish = products.filter((p) => isIrishProduct(p));
+    const henley = products.filter((p) => !isIrishProduct(p));
+    const groups: {
+      key: string;
+      eyebrow: string;
+      title: string;
+      subtitle: string;
+      items: Product[];
+      isIrish: boolean;
+    }[] = [];
+    if (irish.length > 0) {
+      groups.push({
+        key: "irish",
+        eyebrow: "New Release · Pure Slub Linen-Cotton · 16 Colors",
+        title: "Irish Fabric Shirt Collection",
+        subtitle: "Band collar · Hand-stitched buttons · Steam-pressed finish",
+        items: irish,
+        isIrish: true,
+      });
+    }
+    if (henley.length > 0) {
+      groups.push({
+        key: "henley",
+        eyebrow: "Winter Studio Drop · 280 GSM Waffle Knit",
+        title: "Thermal Fabric Henley Rack",
+        subtitle: "100% combed cotton · Pre-shrunk regular fit",
+        items: henley,
+        isIrish: false,
+      });
+    }
+    return groups;
+  }, [products]);
+
+  const [rackActiveMap, setRackActiveMap] = useState<Record<string, number>>({
+    irish: 0,
+    henley: 0,
+  });
+  const rackRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  function scrollCollectionRack(groupKey: string, delta: number) {
+    const el = rackRefs.current[groupKey];
+    if (!el) return;
+    el.scrollBy({ left: delta * 260, behavior: "smooth" });
+  }
+
+  function handleCollectionRackScroll(groupKey: string, count: number) {
+    const el = rackRefs.current[groupKey];
+    if (!el || !count) return;
     const center = el.scrollLeft + el.clientWidth / 2;
     let closest = 0;
     let minDist = Infinity;
@@ -465,14 +522,14 @@ export function StorefrontClient({
         closest = idx;
       }
     });
-    if (closest !== activeIndex && closest < products.length) {
-      setActiveIndex(closest);
-    }
+    setRackActiveMap((prev) =>
+      prev[groupKey] === closest ? prev : { ...prev, [groupKey]: closest }
+    );
   }
 
-  function scrollToRackIndex(idx: number) {
-    setActiveIndex(idx);
-    const el = rackTrackRef.current;
+  function scrollCollectionToIndex(groupKey: string, idx: number) {
+    setRackActiveMap((prev) => ({ ...prev, [groupKey]: idx }));
+    const el = rackRefs.current[groupKey];
     if (!el) return;
     const child = el.children[idx] as HTMLElement | undefined;
     if (child) {
@@ -522,7 +579,7 @@ export function StorefrontClient({
         </button>
 
         <div className="kp-header-center">
-          New Collection &nbsp;·&nbsp; Thermal Fabric Henley
+          Irish Fabric &nbsp;·&nbsp; Thermal Henley
         </div>
 
         <nav className="kp-header-actions" aria-label="Primary Navigation">
@@ -578,15 +635,15 @@ export function StorefrontClient({
         <div className="kp-stage-eyebrow">
           <div className="kp-stage-eyebrow-label">
             {viewMode === "rack"
-              ? "Winter Studio Drop · Tap Any Garment To Inspect"
+              ? "KingPlus Studio Racks · Tap Any Garment To Inspect"
               : `${String(activeIndex + 1).padStart(2, "0")} / ${String(
                   products.length
                 ).padStart(2, "0")} · ${activeProduct.collectionName}`}
           </div>
           <h1 className="kp-stage-heading">
             {viewMode === "rack"
-              ? "Thermal Fabric Henley Rack"
-              : `${activeProduct.colorName} Thermal Henley`}
+              ? "New Releases & Essentials"
+              : `${activeProduct.colorName} ${activeProduct.name}`}
           </h1>
 
           <div className="kp-mode-toggle" role="tablist" aria-label="View Mode">
@@ -611,117 +668,194 @@ export function StorefrontClient({
           </div>
         </div>
 
-        {/* MODE 1: Interactive Clothes Rack Overview */}
+        {/* MODE 1: Stacked Interactive Clothes Racks (Irish Fabric ABOVE Thermal Henley) */}
         {viewMode === "rack" ? (
-          <>
-            <section
-              className="kp-rack-viewport"
-              aria-label="Interactive Clothes Rack"
-            >
-              <button
-                id="rack-scroll-left"
-                className="kp-circle-arrow is-left"
-                onClick={() => scrollRack(-1)}
-                aria-label="Scroll rack left"
-              >
-                <ChevronLeft size={20} strokeWidth={1.6} />
-              </button>
+          <div>
+            {collectionGroups.map((group) => {
+              const localActiveIdx = Math.min(
+                rackActiveMap[group.key] || 0,
+                group.items.length - 1
+              );
+              const groupActiveItem = group.items[localActiveIdx] ?? group.items[0];
+              return (
+                <div className="kp-rack-section" key={group.key}>
+                  <div className="kp-rack-section-head">
+                    <div className="kp-stage-eyebrow-label">{group.eyebrow}</div>
+                    <h2 className="kp-rack-section-title">{group.title}</h2>
+                    <div className="kp-rack-section-sub">{group.subtitle}</div>
+                  </div>
 
-              <div className="kp-rack-rail-wrap">
-                <div className="kp-rack-bar" aria-hidden="true" />
-                <div
-                  className="kp-rack-track"
-                  ref={rackTrackRef}
-                  onScroll={handleRackScroll}
-                >
-                  {products.map((product, idx) => (
+                  <section
+                    className="kp-rack-viewport"
+                    aria-label={group.title}
+                  >
                     <button
-                      key={product.id}
-                      id={`rack-item-${product.slug}`}
-                      className={`kp-hanger-slot ${
-                        idx === activeIndex ? "is-selected" : ""
-                      }`}
-                      onMouseEnter={() => setActiveIndex(idx)}
-                      onFocus={() => setActiveIndex(idx)}
-                      onClick={() => openFocusForIndex(idx)}
-                      aria-label={`Inspect ${product.colorName} ${product.name}`}
+                      id={`rack-scroll-left-${group.key}`}
+                      className="kp-circle-arrow is-left"
+                      onClick={() => scrollCollectionRack(group.key, -1)}
+                      aria-label={`Scroll ${group.title} left`}
                     >
-                      <div className="kp-hanger-garment">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={withV2(product.frontImage)}
-                          alt={`${product.name} in ${product.colorName}`}
-                          className="kp-hanger-img"
-                        />
-                        <div className="kp-hangtag" aria-hidden="true">
-                          <span className="kp-hangtag-brand">KP</span>
-                          <span className="kp-hangtag-price">
-                            {product.pricePkr.toLocaleString("en-PK")}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="kp-hanger-meta">
-                        <div className="kp-hanger-color-row">
-                          <span
-                            className="kp-swatch-micro"
-                            style={{ backgroundColor: product.colorHex }}
-                          />
-                          <span>{product.colorName}</span>
-                        </div>
-                        <div className="kp-hanger-badge">
-                          {product.badge || product.fabricGsm}
-                        </div>
-                      </div>
+                      <ChevronLeft size={20} strokeWidth={1.6} />
                     </button>
-                  ))}
-                </div>
-                <div className="kp-rack-floor-shadow" aria-hidden="true" />
-              </div>
 
-              <button
-                id="rack-scroll-right"
-                className="kp-circle-arrow is-right"
-                onClick={() => scrollRack(1)}
-                aria-label="Scroll rack right"
-              >
-                <ChevronRight size={20} strokeWidth={1.6} />
-              </button>
-            </section>
+                    <div className="kp-rack-rail-wrap">
+                      <div className="kp-rack-bar" aria-hidden="true" />
+                      <div
+                        className="kp-rack-track"
+                        ref={(el) => {
+                          rackRefs.current[group.key] = el;
+                        }}
+                        onScroll={() =>
+                          handleCollectionRackScroll(group.key, group.items.length)
+                        }
+                      >
+                        {group.items.map((product, idx) => {
+                          const globalIdx = products.findIndex(
+                            (p) => p.id === product.id
+                          );
+                          return (
+                            <button
+                              key={product.id}
+                              id={`rack-item-${product.slug}`}
+                              className={`kp-hanger-slot ${
+                                idx === localActiveIdx ? "is-selected" : ""
+                              }`}
+                              style={
+                                { "--stagger": idx } as React.CSSProperties
+                              }
+                              onMouseEnter={() =>
+                                setRackActiveMap((prev) => ({
+                                  ...prev,
+                                  [group.key]: idx,
+                                }))
+                              }
+                              onFocus={() =>
+                                setRackActiveMap((prev) => ({
+                                  ...prev,
+                                  [group.key]: idx,
+                                }))
+                              }
+                              onClick={() =>
+                                openFocusForIndex(globalIdx >= 0 ? globalIdx : 0)
+                              }
+                              aria-label={`Inspect ${product.colorName} ${product.name}`}
+                            >
+                              {group.isIrish ? (
+                                <div className="kp-irish-garment">
+                                  <span
+                                    className="kp-irish-hook"
+                                    aria-hidden="true"
+                                  />
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={withV2(product.frontImage)}
+                                    alt={`${product.name} in ${product.colorName}`}
+                                    className="kp-irish-img"
+                                  />
+                                  <div className="kp-hangtag" aria-hidden="true">
+                                    <span className="kp-hangtag-brand">KP</span>
+                                    <span className="kp-hangtag-price">
+                                      {product.pricePkr.toLocaleString("en-PK")}
+                                    </span>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="kp-hanger-garment">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={withV2(product.frontImage)}
+                                    alt={`${product.name} in ${product.colorName}`}
+                                    className="kp-hanger-img"
+                                  />
+                                  <div className="kp-hangtag" aria-hidden="true">
+                                    <span className="kp-hangtag-brand">KP</span>
+                                    <span className="kp-hangtag-price">
+                                      {product.pricePkr.toLocaleString("en-PK")}
+                                    </span>
+                                  </div>
+                                </div>
+                              )}
 
-            {/* Mobile / Tablet Swipe Indicator Dots */}
-            <div className="kp-rack-dots" role="tablist" aria-label="Rack Colorways">
-              {products.map((p, idx) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  aria-label={`Focus ${p.colorName}`}
-                  className={`kp-rack-dot ${idx === activeIndex ? "is-active" : ""}`}
-                  onClick={() => scrollToRackIndex(idx)}
-                />
-              ))}
-            </div>
+                              <div className="kp-hanger-meta">
+                                <div className="kp-hanger-color-row">
+                                  <span
+                                    className="kp-swatch-micro"
+                                    style={{ backgroundColor: product.colorHex }}
+                                  />
+                                  <span>{product.colorName}</span>
+                                </div>
+                                <div className="kp-hanger-badge">
+                                  {product.badge ||
+                                    formatPrice(product.pricePkr, settings.currency)}
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="kp-rack-floor-shadow" aria-hidden="true" />
+                    </div>
 
-            <div className="kp-rack-footer">
-              <div>
-                <div className="kp-rack-active-title">
-                  {activeProduct.colorName} {activeProduct.name}
+                    <button
+                      id={`rack-scroll-right-${group.key}`}
+                      className="kp-circle-arrow is-right"
+                      onClick={() => scrollCollectionRack(group.key, 1)}
+                      aria-label={`Scroll ${group.title} right`}
+                    >
+                      <ChevronRight size={20} strokeWidth={1.6} />
+                    </button>
+                  </section>
+
+                  {/* Mobile / Tablet Swipe Indicator Dots */}
+                  <div
+                    className="kp-rack-dots"
+                    role="tablist"
+                    aria-label={`${group.title} Colorways`}
+                  >
+                    {group.items.map((p, idx) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        aria-label={`Focus ${p.colorName}`}
+                        className={`kp-rack-dot ${
+                          idx === localActiveIdx ? "is-active" : ""
+                        }`}
+                        onClick={() => scrollCollectionToIndex(group.key, idx)}
+                      />
+                    ))}
+                  </div>
+
+                  {groupActiveItem && (
+                    <div className="kp-rack-footer">
+                      <div>
+                        <div className="kp-rack-active-title">
+                          {groupActiveItem.colorName} {groupActiveItem.name}
+                        </div>
+                        <div className="kp-rack-active-sub">
+                          {formatPrice(groupActiveItem.pricePkr, settings.currency)}{" "}
+                          &nbsp;·&nbsp; {groupActiveItem.fabricGsm} &nbsp;·&nbsp;{" "}
+                          {groupActiveItem.composition}
+                        </div>
+                      </div>
+                      <button
+                        id={`inspect-selected-${group.key}`}
+                        className="kp-btn-compact"
+                        onClick={() => {
+                          const gi = products.findIndex(
+                            (p) => p.id === groupActiveItem.id
+                          );
+                          openFocusForIndex(gi >= 0 ? gi : 0);
+                        }}
+                      >
+                        <span>Inspect garment</span>
+                        <ArrowRight size={15} />
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <div className="kp-rack-active-sub">
-                  {formatPrice(activeProduct.pricePkr, settings.currency)} &nbsp;·&nbsp;{" "}
-                  {activeProduct.fabricGsm} &nbsp;·&nbsp; {activeProduct.composition}
-                </div>
-              </div>
-              <button
-                id="inspect-selected-btn"
-                className="kp-btn-compact"
-                onClick={() => openFocusForIndex(activeIndex)}
-              >
-                <span>Inspect garment</span>
-                <ArrowRight size={15} />
-              </button>
-            </div>
-          </>
+              );
+            })}
+          </div>
         ) : (
           /* MODE 2: Focused 3D Studio View */
           <section
@@ -780,6 +914,16 @@ export function StorefrontClient({
                         src={withV2(activeProduct.frontImage)}
                         alt={`${activeProduct.name} ${activeProduct.colorName}`}
                         className="kp-3d-front-img"
+                        style={
+                          isIrishProduct(activeProduct)
+                            ? {
+                                borderRadius: 18,
+                                objectFit: "cover",
+                                height: "94%",
+                                width: "94%",
+                              }
+                            : undefined
+                        }
                         draggable={false}
                       />
                     </div>
@@ -791,22 +935,38 @@ export function StorefrontClient({
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={getPlacketImage(activeProduct)}
-                            alt={`${activeProduct.colorName} collar and 3-button placket detail`}
+                            alt={
+                              isIrishProduct(activeProduct)
+                                ? "Hand-stitched Irish shirt collar button"
+                                : `${activeProduct.colorName} collar and 3-button placket detail`
+                            }
                             draggable={false}
                             onError={(e) => {
                               e.currentTarget.src = withV2(activeProduct.detailImage);
                             }}
                           />
-                          <span className="kp-macro-label">Collar &amp; Placket</span>
+                          <span className="kp-macro-label">
+                            {isIrishProduct(activeProduct)
+                              ? "Hand-Stitched Buttons"
+                              : "Collar & Placket"}
+                          </span>
                         </div>
                         <div className="kp-back-tile">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={withV2(activeProduct.detailImage)}
-                            alt={`${activeProduct.colorName} waffle knit fabric texture`}
+                            src={getSecondaryDetailImage(activeProduct)}
+                            alt={
+                              isIrishProduct(activeProduct)
+                                ? "Steam pressed Irish fabric finish"
+                                : `${activeProduct.colorName} waffle knit fabric texture`
+                            }
                             draggable={false}
                           />
-                          <span className="kp-macro-label">280 GSM Waffle Knit</span>
+                          <span className="kp-macro-label">
+                            {isIrishProduct(activeProduct)
+                              ? "Steam-Pressed Finish"
+                              : "280 GSM Waffle Knit"}
+                          </span>
                         </div>
                       </div>
                       <div className="kp-woven-tag">

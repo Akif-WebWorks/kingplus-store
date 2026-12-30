@@ -2,7 +2,7 @@ import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
 import mysql, { type Pool, type RowDataPacket } from "mysql2/promise";
-import { DEFAULT_SETTINGS, SEED_PRODUCTS } from "./seed";
+import { DEFAULT_SETTINGS, IRISH_SEED_PRODUCTS, SEED_PRODUCTS } from "./seed";
 import type {
   CartItem,
   GarmentSize,
@@ -289,6 +289,46 @@ async function writeLocalStore(data: LocalStoreData): Promise<void> {
 export async function listProducts(includeInactive = false): Promise<Product[]> {
   if (getDbEngine() === "mysql") {
     const pool = await ensureMysql();
+    // Idempotently add Irish Fabric Shirt collection if missing from existing deployment
+    const [irishRows] = await pool.query<RowDataPacket[]>(
+      "SELECT COUNT(*) AS cnt FROM kp_products WHERE id LIKE 'kp-irish-%'"
+    );
+    if (Number(irishRows[0]?.cnt || 0) === 0) {
+      await pool.query(
+        "UPDATE kp_products SET sort_order = sort_order + 6 WHERE id LIKE 'kp-henley-%'"
+      );
+      for (const p of IRISH_SEED_PRODUCTS) {
+        await pool.query(
+          `INSERT IGNORE INTO kp_products (
+            id, slug, name, subtitle, collection_name, color_name, color_hex,
+            price_pkr, compare_price_pkr, fabric_gsm, composition, fit_note,
+            description, front_image, detail_image, badge, stock_json, sort_order, active
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            p.id,
+            p.slug,
+            p.name,
+            p.subtitle,
+            p.collectionName,
+            p.colorName,
+            p.colorHex,
+            p.pricePkr,
+            p.comparePricePkr,
+            p.fabricGsm,
+            p.composition,
+            p.fitNote,
+            p.description,
+            p.frontImage,
+            p.detailImage,
+            p.badge,
+            JSON.stringify(p.stock),
+            p.sortOrder,
+            p.active ? 1 : 0,
+          ]
+        );
+      }
+    }
+
     const sql = includeInactive
       ? "SELECT * FROM kp_products ORDER BY sort_order ASC, created_at ASC"
       : "SELECT * FROM kp_products WHERE active = 1 ORDER BY sort_order ASC, created_at ASC";
@@ -297,6 +337,17 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
   }
 
   const store = await readLocalStore();
+  const hasIrish = store.products.some((p) => p.id.startsWith("kp-irish-"));
+  if (!hasIrish) {
+    store.products = [
+      ...IRISH_SEED_PRODUCTS,
+      ...store.products.map((p) =>
+        p.id.startsWith("kp-henley-") ? { ...p, sortOrder: p.sortOrder + 6 } : p
+      ),
+    ];
+    await writeLocalStore(store);
+  }
+
   return store.products
     .filter((p) => (includeInactive ? true : p.active))
     .sort((a, b) => a.sortOrder - b.sortOrder);
