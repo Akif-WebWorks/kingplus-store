@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import {
   ArrowRight,
   Check,
@@ -115,13 +114,37 @@ export function StorefrontClient({
     }
   }, [cart]);
 
+  const isIrishItem = (prod: Product) =>
+    prod.id.startsWith("kp-irish-") ||
+    prod.collectionName.toLowerCase().includes("irish");
+
   const activeProduct = products[activeIndex] ?? products[0];
+  const activeIsIrish = activeProduct ? isIrishItem(activeProduct) : false;
+
+  const focusProducts = useMemo(
+    () =>
+      products.filter((p) =>
+        activeIsIrish ? isIrishItem(p) : !isIrishItem(p)
+      ),
+    [products, activeIsIrish]
+  );
+
+  const focusLocalIndex = useMemo(() => {
+    if (!activeProduct) return 0;
+    const found = focusProducts.findIndex((p) => p.id === activeProduct.id);
+    return found >= 0 ? found : 0;
+  }, [focusProducts, activeProduct]);
+
   const prevProduct =
-    products.length > 1
-      ? products[(activeIndex - 1 + products.length) % products.length]
+    focusProducts.length > 1
+      ? focusProducts[
+          (focusLocalIndex - 1 + focusProducts.length) % focusProducts.length
+        ]
       : null;
   const nextProduct =
-    products.length > 1 ? products[(activeIndex + 1) % products.length] : null;
+    focusProducts.length > 1
+      ? focusProducts[(focusLocalIndex + 1) % focusProducts.length]
+      : null;
 
   // Fire Meta ViewContent when inspecting a product in focus view
   useEffect(() => {
@@ -178,14 +201,30 @@ export function StorefrontClient({
     setDragTiltY(0);
     setDragTiltX(0);
     setViewMode("focus");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function stepGarment(delta: number) {
-    if (!products.length) return;
-    setActiveIndex((prev) => (prev + delta + products.length) % products.length);
+    if (!focusProducts.length) return;
+    const nextLocal =
+      (focusLocalIndex + delta + focusProducts.length) % focusProducts.length;
+    const target = focusProducts[nextLocal];
+    const targetGlobalIdx = products.findIndex((p) => p.id === target.id);
+    if (targetGlobalIdx >= 0) {
+      setActiveIndex(targetGlobalIdx);
+    }
     setIsFlipped(false);
     setDragTiltY(0);
     setDragTiltX(0);
+  }
+
+  function switchCategoryInFocus(wantIrish: boolean) {
+    const first = products.find((p) =>
+      wantIrish ? isIrishItem(p) : !isIrishItem(p)
+    );
+    if (!first) return;
+    const gi = products.findIndex((p) => p.id === first.id);
+    if (gi >= 0) openFocusForIndex(gi);
   }
 
 
@@ -432,9 +471,16 @@ export function StorefrontClient({
   function withV2(src: string): string {
     if (!src) return src;
     if (src.startsWith("/images/") && !src.includes("?v=")) {
-      return `${src}?v=3`;
+      return `${src}?v=4`;
     }
     return src;
+  }
+
+  function getSalePercent(prod: Product): number {
+    if (!prod.comparePricePkr || prod.comparePricePkr <= prod.pricePkr) return 0;
+    return Math.round(
+      ((prod.comparePricePkr - prod.pricePkr) / prod.comparePricePkr) * 100
+    );
   }
 
   function isIrishProduct(prod: Product): boolean {
@@ -445,9 +491,6 @@ export function StorefrontClient({
   }
 
   function getPlacketImage(prod: Product): string {
-    if (isIrishProduct(prod)) {
-      return withV2("/images/products/irish-craft-button.jpg");
-    }
     if (prod.detailImage.includes("-detail.jpg")) {
       return withV2(prod.detailImage.replace("-detail.jpg", "-placket.jpg"));
     }
@@ -455,9 +498,6 @@ export function StorefrontClient({
   }
 
   function getSecondaryDetailImage(prod: Product): string {
-    if (isIrishProduct(prod)) {
-      return withV2("/images/products/irish-craft-steam.jpg");
-    }
     return withV2(prod.detailImage);
   }
 
@@ -475,9 +515,9 @@ export function StorefrontClient({
     if (irish.length > 0) {
       groups.push({
         key: "irish",
-        eyebrow: "New Release · Pure Slub Linen-Cotton · 16 Colors",
+        eyebrow: "New Release · Pure Irish Linen-Cotton",
         title: "Irish Fabric Shirt Collection",
-        subtitle: "Band collar · Hand-stitched buttons · Steam-pressed finish",
+        subtitle: "Mandarin band collar · No front pocket · Sale prices in Rs.",
         items: irish,
         isIrish: true,
       });
@@ -485,9 +525,9 @@ export function StorefrontClient({
     if (henley.length > 0) {
       groups.push({
         key: "henley",
-        eyebrow: "Winter Studio Drop · 280 GSM Waffle Knit",
+        eyebrow: "Winter Studio Drop · Heavyweight Waffle Knit",
         title: "Thermal Fabric Henley Rack",
-        subtitle: "100% combed cotton · Pre-shrunk regular fit",
+        subtitle: "100% combed cotton · Pre-shrunk regular fit · Sale prices in Rs.",
         items: henley,
         isIrish: false,
       });
@@ -548,21 +588,18 @@ export function StorefrontClient({
           {settings.brandName}
         </h1>
         <p style={{ marginTop: 12, color: "var(--ink-secondary)" }}>
-          No garments are currently on the rack. Add products inside{" "}
-          <Link href="/admin" style={{ textDecoration: "underline" }}>
-            Admin Dashboard
-          </Link>
-          .
+          New collection coming soon. Check back shortly!
         </p>
       </div>
     );
   }
 
   const activeStockForSize = activeProduct.stock[selectedSize] || 0;
+  const activeSalePct = getSalePercent(activeProduct);
 
   return (
     <div className="kp-shell">
-      {/* Minimal Studio Header */}
+      {/* Minimal Studio Header (Zero Admin link exposed on frontend) */}
       <header className="kp-header">
         <button
           id="brand-home-btn"
@@ -579,7 +616,7 @@ export function StorefrontClient({
         </button>
 
         <div className="kp-header-center">
-          Irish Fabric &nbsp;·&nbsp; Thermal Henley
+          Irish Fabric &nbsp;·&nbsp; Thermal Henley &nbsp;·&nbsp; Delivery All Over Pakistan
         </div>
 
         <nav className="kp-header-actions" aria-label="Primary Navigation">
@@ -601,9 +638,6 @@ export function StorefrontClient({
           >
             Track Order
           </button>
-          <Link href="/admin" className="kp-nav-link">
-            Admin
-          </Link>
           <button
             className="kp-mobile-icon-btn"
             aria-label="Track Order"
@@ -635,14 +669,14 @@ export function StorefrontClient({
         <div className="kp-stage-eyebrow">
           <div className="kp-stage-eyebrow-label">
             {viewMode === "rack"
-              ? "KingPlus Studio Racks · Tap Any Garment To Inspect"
-              : `${String(activeIndex + 1).padStart(2, "0")} / ${String(
-                  products.length
+              ? "Delivery All Over Pakistan · Cash on Delivery"
+              : `${String(focusLocalIndex + 1).padStart(2, "0")} / ${String(
+                  focusProducts.length
                 ).padStart(2, "0")} · ${activeProduct.collectionName}`}
           </div>
           <h1 className="kp-stage-heading">
             {viewMode === "rack"
-              ? "New Releases & Essentials"
+              ? "New Releases & Sale"
               : `${activeProduct.colorName} ${activeProduct.name}`}
           </h1>
 
@@ -666,6 +700,20 @@ export function StorefrontClient({
               3D Studio View
             </button>
           </div>
+
+          {viewMode === "focus" && collectionGroups.length > 1 && (
+            <div className="kp-cat-switch-row">
+              <button
+                type="button"
+                className="kp-cat-chip"
+                onClick={() => switchCategoryInFocus(!activeIsIrish)}
+              >
+                {activeIsIrish
+                  ? "View Thermal Henley Rack →"
+                  : "← View Irish Fabric Shirts"}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* MODE 1: Stacked Interactive Clothes Racks (Irish Fabric ABOVE Thermal Henley) */}
@@ -713,6 +761,7 @@ export function StorefrontClient({
                           const globalIdx = products.findIndex(
                             (p) => p.id === product.id
                           );
+                          const salePct = getSalePercent(product);
                           return (
                             <button
                               key={product.id}
@@ -740,41 +789,31 @@ export function StorefrontClient({
                               }
                               aria-label={`Inspect ${product.colorName} ${product.name}`}
                             >
-                              {group.isIrish ? (
-                                <div className="kp-irish-garment">
-                                  <span
-                                    className="kp-irish-hook"
-                                    aria-hidden="true"
-                                  />
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src={withV2(product.frontImage)}
-                                    alt={`${product.name} in ${product.colorName}`}
-                                    className="kp-irish-img"
-                                  />
-                                  <div className="kp-hangtag" aria-hidden="true">
-                                    <span className="kp-hangtag-brand">KP</span>
-                                    <span className="kp-hangtag-price">
-                                      {product.pricePkr.toLocaleString("en-PK")}
-                                    </span>
-                                  </div>
+                              <div className="kp-hanger-garment">
+                                {salePct > 0 && (
+                                  <span className="kp-sale-tag" aria-label={`Sale ${salePct}% off`}>
+                                    Sale -{salePct}%
+                                  </span>
+                                )}
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={withV2(product.frontImage)}
+                                  alt={`${product.name} in ${product.colorName}`}
+                                  className="kp-hanger-img"
+                                />
+                                <div className="kp-hangtag" aria-hidden="true">
+                                  <span className="kp-hangtag-brand">KingPlus</span>
+                                  <span className="kp-hangtag-price">
+                                    {formatPrice(product.pricePkr, settings.currency)}
+                                  </span>
+                                  {product.comparePricePkr &&
+                                    product.comparePricePkr > product.pricePkr && (
+                                      <span className="kp-hangtag-old">
+                                        {formatPrice(product.comparePricePkr, settings.currency)}
+                                      </span>
+                                    )}
                                 </div>
-                              ) : (
-                                <div className="kp-hanger-garment">
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src={withV2(product.frontImage)}
-                                    alt={`${product.name} in ${product.colorName}`}
-                                    className="kp-hanger-img"
-                                  />
-                                  <div className="kp-hangtag" aria-hidden="true">
-                                    <span className="kp-hangtag-brand">KP</span>
-                                    <span className="kp-hangtag-price">
-                                      {product.pricePkr.toLocaleString("en-PK")}
-                                    </span>
-                                  </div>
-                                </div>
-                              )}
+                              </div>
 
                               <div className="kp-hanger-meta">
                                 <div className="kp-hanger-color-row">
@@ -785,8 +824,13 @@ export function StorefrontClient({
                                   <span>{product.colorName}</span>
                                 </div>
                                 <div className="kp-hanger-badge">
-                                  {product.badge ||
-                                    formatPrice(product.pricePkr, settings.currency)}
+                                  {formatPrice(product.pricePkr, settings.currency)}
+                                  {product.comparePricePkr &&
+                                    product.comparePricePkr > product.pricePkr && (
+                                      <span className="kp-hanger-compare">
+                                        {formatPrice(product.comparePricePkr, settings.currency)}
+                                      </span>
+                                    )}
                                 </div>
                               </div>
                             </button>
@@ -857,7 +901,7 @@ export function StorefrontClient({
             })}
           </div>
         ) : (
-          /* MODE 2: Focused 3D Studio View */
+          /* MODE 2: Focused 3D Studio View (Strictly SAME Category Only) */
           <section
             className="kp-focus-stage"
             aria-label="3D Garment Inspection"
@@ -914,16 +958,6 @@ export function StorefrontClient({
                         src={withV2(activeProduct.frontImage)}
                         alt={`${activeProduct.name} ${activeProduct.colorName}`}
                         className="kp-3d-front-img"
-                        style={
-                          isIrishProduct(activeProduct)
-                            ? {
-                                borderRadius: 18,
-                                objectFit: "cover",
-                                height: "94%",
-                                width: "94%",
-                              }
-                            : undefined
-                        }
                         draggable={false}
                       />
                     </div>
@@ -937,7 +971,7 @@ export function StorefrontClient({
                             src={getPlacketImage(activeProduct)}
                             alt={
                               isIrishProduct(activeProduct)
-                                ? "Hand-stitched Irish shirt collar button"
+                                ? `${activeProduct.colorName} mandarin band collar detail`
                                 : `${activeProduct.colorName} collar and 3-button placket detail`
                             }
                             draggable={false}
@@ -947,7 +981,7 @@ export function StorefrontClient({
                           />
                           <span className="kp-macro-label">
                             {isIrishProduct(activeProduct)
-                              ? "Hand-Stitched Buttons"
+                              ? "Band Collar · No Pocket"
                               : "Collar & Placket"}
                           </span>
                         </div>
@@ -955,17 +989,13 @@ export function StorefrontClient({
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={getSecondaryDetailImage(activeProduct)}
-                            alt={
-                              isIrishProduct(activeProduct)
-                                ? "Steam pressed Irish fabric finish"
-                                : `${activeProduct.colorName} waffle knit fabric texture`
-                            }
+                            alt={`${activeProduct.colorName} fabric texture detail`}
                             draggable={false}
                           />
                           <span className="kp-macro-label">
                             {isIrishProduct(activeProduct)
-                              ? "Steam-Pressed Finish"
-                              : "280 GSM Waffle Knit"}
+                              ? "Irish Slub Fabric"
+                              : "Heavyweight Waffle Knit"}
                           </span>
                         </div>
                       </div>
@@ -1019,26 +1049,31 @@ export function StorefrontClient({
                 </button>
               )}
 
-              {/* Vertical Color Swatch Rail */}
+              {/* Same-Category Vertical / Horizontal Color Swatch Rail */}
               <div
                 className="kp-color-rail"
                 role="group"
                 aria-label="Colorway selector"
               >
-                {products.map((p, idx) => (
-                  <button
-                    key={p.id}
-                    id={`color-dot-${p.slug}`}
-                    title={p.colorName}
-                    aria-label={`Select color ${p.colorName}`}
-                    className={`kp-color-rail-dot ${
-                      idx === activeIndex ? "is-active" : ""
-                    }`}
-                    onClick={() => openFocusForIndex(idx)}
-                  >
-                    <span style={{ backgroundColor: p.colorHex }} />
-                  </button>
-                ))}
+                {focusProducts.map((p) => {
+                  const globalIdx = products.findIndex((item) => item.id === p.id);
+                  return (
+                    <button
+                      key={p.id}
+                      id={`color-dot-${p.slug}`}
+                      title={p.colorName}
+                      aria-label={`Select color ${p.colorName}`}
+                      className={`kp-color-rail-dot ${
+                        p.id === activeProduct.id ? "is-active" : ""
+                      }`}
+                      onClick={() => {
+                        if (globalIdx >= 0) openFocusForIndex(globalIdx);
+                      }}
+                    >
+                      <span style={{ backgroundColor: p.colorHex }} />
+                    </button>
+                  );
+                })}
               </div>
 
               <button
@@ -1056,7 +1091,9 @@ export function StorefrontClient({
               <div className="kp-detail-top">
                 <span>{activeProduct.colorName}</span>
                 <span>
-                  {activeProduct.badge ? activeProduct.badge : "In Stock"}
+                  {activeSalePct > 0
+                    ? `Sale · Save ${activeSalePct}%`
+                    : activeProduct.badge || "In Stock"}
                 </span>
               </div>
 
@@ -1071,12 +1108,17 @@ export function StorefrontClient({
                 </span>
                 {activeProduct.comparePricePkr &&
                   activeProduct.comparePricePkr > activeProduct.pricePkr && (
-                    <span className="kp-price-compare">
-                      {formatPrice(
-                        activeProduct.comparePricePkr,
-                        settings.currency
-                      )}
-                    </span>
+                    <>
+                      <span className="kp-price-compare">
+                        {formatPrice(
+                          activeProduct.comparePricePkr,
+                          settings.currency
+                        )}
+                      </span>
+                      <span className="kp-sale-inline">
+                        -{activeSalePct}% Sale
+                      </span>
+                    </>
                   )}
               </div>
 
@@ -1154,11 +1196,7 @@ export function StorefrontClient({
 
               <div className="kp-trust-mini">
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                  <Truck size={13} /> Free over{" "}
-                  {formatPrice(
-                    settings.freeShippingThresholdPkr,
-                    settings.currency
-                  )}
+                  <Truck size={13} /> Delivery All Over Pakistan
                 </span>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
                   <ShieldCheck size={13} /> 7-day exchange
@@ -1188,40 +1226,40 @@ export function StorefrontClient({
         <div className="kp-editorial-photo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={withV2("/images/editorial-rack.jpg")}
-            alt="KingPlus Thermal Fabric Henley studio rack lineup"
+            src={withV2("/images/editorial-irish.jpg")}
+            alt="KingPlus Irish Fabric Band-Collar Shirts lineup on hangers"
           />
         </div>
         <div className="kp-editorial-copy">
-          <div className="kp-stage-eyebrow-label">Built For Real Wear</div>
-          <h2>Heavyweight warmth, effortless silhouette.</h2>
+          <div className="kp-stage-eyebrow-label">KingPlus Craftsmanship</div>
+          <h2>Tailored simplicity, delivered across Pakistan.</h2>
           <p>
-            Every KingPlus Thermal Henley is knitted in 280 GSM combed cotton
-            waffle jersey—soft against the skin, structured across the
-            shoulders, and pre-shrunk for consistent sizing wash after wash.
+            From our new pocket-free Irish Fabric Band-Collar Shirts to our
+            signature heavyweight Thermal Henleys, every piece is crafted for
+            clean drape, breathable comfort, and lasting everyday wear.
           </p>
           <div className="kp-spec-list">
             <div className="kp-spec-item">
-              <strong>280 GSM Waffle Knit</strong>
-              <span>Insulating texture that stays breathable all day.</span>
+              <strong>Band Collar · No Pocket</strong>
+              <span>Minimal sleek front silhouette across all Irish shirts.</span>
             </div>
             <div className="kp-spec-item">
-              <strong>Nationwide COD</strong>
-              <span>Pay cash at your doorstep anywhere in Pakistan.</span>
+              <strong>Delivery All Over Pakistan</strong>
+              <span>Fast Cash on Delivery straight to your doorstep.</span>
+            </div>
+            <div className="kp-spec-item">
+              <strong>Free Delivery Over Rs. 5,000</strong>
+              <span>Order two or more shirts and save on shipping.</span>
             </div>
             <div className="kp-spec-item">
               <strong>7-Day Easy Exchange</strong>
               <span>Wrong size? Quick hassle-free size swap.</span>
             </div>
-            <div className="kp-spec-item">
-              <strong>Meta CAPI Verified</strong>
-              <span>Fast direct storefront with zero app bloat.</span>
-            </div>
           </div>
         </div>
       </section>
 
-      {/* Footer */}
+      {/* Footer (Zero Admin link exposed on frontend) */}
       <footer className="kp-footer">
         <div className="kp-footer-inner">
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
@@ -1232,16 +1270,15 @@ export function StorefrontClient({
               style={{ height: 50, width: "auto" }}
             />
             <div style={{ fontSize: 12, color: "var(--ink-secondary)" }}>
-              © {new Date().getFullYear()} {settings.brandName}. All rights reserved.
+              © {new Date().getFullYear()} {settings.brandName}. Delivery All Over Pakistan.
             </div>
           </div>
           <div className="kp-footer-links">
             <button onClick={() => { setViewMode("rack"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
-              Studio Rack
+              Shop Racks
             </button>
             <button onClick={() => setSizeGuideOpen(true)}>Size Guide</button>
             <button onClick={() => setTrackOpen(true)}>Track Order</button>
-            <Link href="/admin">Admin Dashboard</Link>
           </div>
         </div>
       </footer>
@@ -1424,7 +1461,7 @@ export function StorefrontClient({
                           settings.freeShippingThresholdPkr - subtotal,
                           settings.currency
                         )}{" "}
-                        more for FREE nationwide delivery.
+                        more for FREE delivery all over Pakistan.
                       </div>
                     )}
                     <div

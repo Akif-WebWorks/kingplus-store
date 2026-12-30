@@ -19,9 +19,9 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "KingPlus — Thermal Fabric Henley | Interactive 3D Rack Store",
+  title: "KingPlus — Irish Fabric Shirts & Thermal Henleys",
   description:
-    "Explore the KingPlus Winter Thermal Fabric Henley collection on our interactive studio clothes rack. 280 GSM combed cotton waffle knit, nationwide Cash on Delivery & 7-day easy exchange.",
+    "Explore KingPlus Irish Fabric Band-Collar Shirts and Thermal Fabric Henleys on our interactive studio rack. Sale prices in Rs., Cash on Delivery all over Pakistan & 7-day easy exchange.",
 };
 
 export const dynamic = "force-dynamic";

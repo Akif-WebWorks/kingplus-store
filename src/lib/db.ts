@@ -289,7 +289,6 @@ async function writeLocalStore(data: LocalStoreData): Promise<void> {
 export async function listProducts(includeInactive = false): Promise<Product[]> {
   if (getDbEngine() === "mysql") {
     const pool = await ensureMysql();
-    // Idempotently add Irish Fabric Shirt collection if missing from existing deployment
     const [irishRows] = await pool.query<RowDataPacket[]>(
       "SELECT COUNT(*) AS cnt FROM kp_products WHERE id LIKE 'kp-irish-%'"
     );
@@ -333,7 +332,14 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
       ? "SELECT * FROM kp_products ORDER BY sort_order ASC, created_at ASC"
       : "SELECT * FROM kp_products WHERE active = 1 ORDER BY sort_order ASC, created_at ASC";
     const [rows] = await pool.query<RowDataPacket[]>(sql);
-    return rows.map(mapProductRow);
+    return rows.map(mapProductRow).map((p) => ({
+      ...p,
+      fabricGsm: p.fabricGsm.replace(/\b\d+\s*GSM\s*/gi, "").trim() || "Premium Fabric",
+      description: p.description.replace(/\b\d+\s*GSM\s*/gi, "").trim(),
+      composition: p.id.startsWith("kp-irish-")
+        ? "No Front Pocket · Band Collar"
+        : p.composition,
+    }));
   }
 
   const store = await readLocalStore();
@@ -350,6 +356,14 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
 
   return store.products
     .filter((p) => (includeInactive ? true : p.active))
+    .map((p) => ({
+      ...p,
+      fabricGsm: p.fabricGsm.replace(/\b\d+\s*GSM\s*/gi, "").trim() || "Premium Fabric",
+      description: p.description.replace(/\b\d+\s*GSM\s*/gi, "").trim(),
+      composition: p.id.startsWith("kp-irish-")
+        ? "No Front Pocket · Band Collar"
+        : p.composition,
+    }))
     .sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
@@ -529,10 +543,13 @@ export async function getSettings(): Promise<StoreSettings> {
 
 export async function getPublicSettings(): Promise<PublicSettings> {
   const s = await getSettings();
+  const cleanAnnouncement = s.announcementText.includes("GSM")
+    ? DEFAULT_SETTINGS.announcementText
+    : s.announcementText;
   return {
     brandName: s.brandName,
     tagline: s.tagline,
-    announcementText: s.announcementText,
+    announcementText: cleanAnnouncement,
     currency: s.currency,
     shippingFlatPkr: s.shippingFlatPkr,
     freeShippingThresholdPkr: s.freeShippingThresholdPkr,
