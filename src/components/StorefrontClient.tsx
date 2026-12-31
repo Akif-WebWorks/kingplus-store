@@ -120,7 +120,14 @@ export function StorefrontClient({
       const saved = window.localStorage.getItem(CART_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) setCart(parsed);
+        if (Array.isArray(parsed)) {
+          setCart(
+            parsed.map((it: CartItem) => {
+              const live = initialProducts.find((p) => p.id === it.productId);
+              return live ? { ...it, unitPricePkr: live.pricePkr } : it;
+            })
+          );
+        }
       }
       const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
       if (savedTheme === "dark") {
@@ -1669,7 +1676,9 @@ export function StorefrontClient({
                           <span>
                             {selectedBundleQty === 1
                               ? "Order Now · Cash on Delivery"
-                              : `Order ${activeBundle.title} · Free Delivery COD`}
+                              : activeBundle.freeDelivery
+                              ? `Order ${activeBundle.title} · Free Delivery COD`
+                              : `Order ${activeBundle.title} · Cash on Delivery`}
                           </span>
                         </button>
                       </>
@@ -2013,7 +2022,13 @@ export function StorefrontClient({
                       <div className="kp-cart-upsell">
                         Add {3 - cartThermalQty} more Thermal Henley
                         {3 - cartThermalQty > 1 ? "s" : ""} for the 3-Pack
-                        (Rs. 5,000) &amp; FREE delivery!
+                        (Rs. 3,499) — save Rs. 251!
+                      </div>
+                    ) : cartThermalQty >= 3 && cartThermalQty < 6 && shippingFee > 0 ? (
+                      <div className="kp-cart-upsell">
+                        Add {6 - cartThermalQty} more Thermal Henley
+                        {6 - cartThermalQty > 1 ? "s" : ""} for the 6-Pack
+                        (Rs. 5,999) &amp; FREE delivery!
                       </div>
                     ) : (
                       shippingFee > 0 && (

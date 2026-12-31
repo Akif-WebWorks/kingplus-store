@@ -334,9 +334,9 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
       }
     }
 
-    // Migrate legacy pre-bundle Thermal Henley prices (2850/2950 -> 1750 / compare 2000)
+    // Migrate legacy pre-bundle Thermal Henley prices (2850/2950/1750 -> 1250 / compare 2000)
     await pool.query(
-      "UPDATE kp_products SET price_pkr = ?, compare_price_pkr = ? WHERE id LIKE 'kp-henley-%' AND price_pkr IN (2850, 2950)",
+      "UPDATE kp_products SET price_pkr = ?, compare_price_pkr = ? WHERE id LIKE 'kp-henley-%' AND price_pkr IN (2850, 2950, 1750)",
       [THERMAL_SINGLE_PRICE, THERMAL_COMPARE_PRICE]
     );
 
@@ -371,7 +371,10 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
     didMutate = true;
   }
   store.products = store.products.map((p) => {
-    if (isThermalProductId(p.id) && (p.pricePkr === 2850 || p.pricePkr === 2950)) {
+    if (
+      isThermalProductId(p.id) &&
+      (p.pricePkr === 2850 || p.pricePkr === 2950 || p.pricePkr === 1750)
+    ) {
       didMutate = true;
       return {
         ...p,

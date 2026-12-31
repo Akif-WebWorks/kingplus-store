@@ -1,6 +1,6 @@
 import type { CartItem } from "./types";
 
-export const THERMAL_SINGLE_PRICE = 1750;
+export const THERMAL_SINGLE_PRICE = 1250;
 export const THERMAL_COMPARE_PRICE = 2000;
 
 export interface ThermalBundleOption {
@@ -19,9 +19,9 @@ export const THERMAL_BUNDLES: ThermalBundleOption[] = [
     qty: 1,
     title: "Single",
     tag: null,
-    totalPkr: 1750,
+    totalPkr: 1250,
     compareTotalPkr: 2000,
-    perPiecePkr: 1750,
+    perPiecePkr: 1250,
     bundleDiscountPkr: 0,
     freeDelivery: false,
   },
@@ -29,19 +29,19 @@ export const THERMAL_BUNDLES: ThermalBundleOption[] = [
     qty: 3,
     title: "3-Pack",
     tag: "Most Popular",
-    totalPkr: 5000,
+    totalPkr: 3499,
     compareTotalPkr: 6000,
-    perPiecePkr: 1667,
-    bundleDiscountPkr: 250,
-    freeDelivery: true,
+    perPiecePkr: 1166,
+    bundleDiscountPkr: 251,
+    freeDelivery: false,
   },
   {
     qty: 6,
     title: "6-Pack",
     tag: "Best Value",
-    totalPkr: 8999,
+    totalPkr: 5999,
     compareTotalPkr: 12000,
-    perPiecePkr: 1500,
+    perPiecePkr: 1000,
     bundleDiscountPkr: 1501,
     freeDelivery: true,
   },
@@ -64,7 +64,7 @@ export function computeThermalBundleDiscount(thermalQty: number): number {
     remaining -= 6;
   }
   if (remaining >= 3) {
-    discount += 250;
+    discount += 251;
     remaining -= 3;
   }
 
