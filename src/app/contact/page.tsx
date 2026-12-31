@@ -1,0 +1,96 @@
+import type { Metadata } from "next";
+import { Mail, MessageCircle, Clock, Truck } from "lucide-react";
+import { getPublicSettings } from "@/lib/db";
+import { formatWhatsAppNumber } from "@/lib/format";
+import { InfoPageShell } from "@/components/InfoPageShell";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Contact Us — KingPlus",
+  description:
+    "Reach KingPlus Customer Care via WhatsApp or email for orders, sizing help, and exchanges across Pakistan.",
+};
+
+export default async function ContactPage() {
+  const settings = await getPublicSettings();
+  const waDigits = formatWhatsAppNumber(settings.whatsappNumber);
+  const waHref = waDigits
+    ? `https://wa.me/${waDigits}?text=${encodeURIComponent(
+        `Assalam-o-Alaikum ${settings.brandName}! I need help with an order / sizing.`
+      )}`
+    : "#";
+  const email = settings.supportEmail || "orders@kingplus.store";
+
+  return (
+    <InfoPageShell
+      eyebrow="Customer Support · Pakistan"
+      title="Contact Us"
+      subtitle="Need help picking your size, confirming a Cash on Delivery order, or arranging an exchange? We reply fast."
+      brandName={settings.brandName}
+      tagline={settings.tagline}
+      whatsappNumber={settings.whatsappNumber}
+      supportEmail={email}
+    >
+      <div className="kp-contact-grid">
+        <div className="kp-contact-box">
+          <div className="kp-contact-icon">
+            <MessageCircle size={18} />
+          </div>
+          <h3>WhatsApp Support</h3>
+          <p>Fastest way to confirm orders, ask sizing questions, or request exchanges.</p>
+          <a
+            href={waHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="kp-btn-compact"
+            style={{ marginTop: 12 }}
+          >
+            Chat on WhatsApp
+          </a>
+        </div>
+
+        <div className="kp-contact-box">
+          <div className="kp-contact-icon">
+            <Mail size={18} />
+          </div>
+          <h3>Email Support</h3>
+          <p>For order inquiries, bulk requests, or written support.</p>
+          <a
+            href={`mailto:${email}`}
+            className="kp-inline-link"
+            style={{ display: "inline-block", marginTop: 12, fontWeight: 600 }}
+          >
+            {email}
+          </a>
+        </div>
+
+        <div className="kp-contact-box">
+          <div className="kp-contact-icon">
+            <Clock size={18} />
+          </div>
+          <h3>Support Hours</h3>
+          <p>Monday – Saturday · 10:00 AM – 8:00 PM (PKT)</p>
+          <p style={{ marginTop: 6, fontSize: 12.5 }}>
+            Sunday messages are answered first thing Monday morning.
+          </p>
+        </div>
+
+        <div className="kp-contact-box">
+          <div className="kp-contact-icon">
+            <Truck size={18} />
+          </div>
+          <h3>Nationwide Delivery</h3>
+          <p>Cash on Delivery across Lahore, Karachi, Islamabad, Rawalpindi, Faisalabad, Multan &amp; all cities of Pakistan.</p>
+        </div>
+      </div>
+
+      <h2>Order Tracking &amp; Changes</h2>
+      <p>
+        If you need to update your delivery address or size before dispatch,
+        message us on WhatsApp with your <strong>Order Code</strong> (e.g.{" "}
+        <code>KP-1001</code>) as soon as possible.
+      </p>
+    </InfoPageShell>
+  );
+}

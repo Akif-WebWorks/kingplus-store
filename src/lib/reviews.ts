@@ -1,0 +1,178 @@
+export type ReviewCategory = "irish" | "thermal";
+
+export interface CustomerReview {
+  id: string;
+  name: string;
+  city: string;
+  rating: 4 | 5;
+  date: string;
+  category: ReviewCategory;
+  productLabel: string;
+  variant: string;
+  title: string;
+  body: string;
+  verified: boolean;
+}
+
+/**
+ * Editable Pakistan customer review template.
+ * Replace these sample entries with real verified customer feedback as orders grow.
+ */
+export const CUSTOMER_REVIEWS: CustomerReview[] = [
+  {
+    id: "rev-01",
+    name: "Bilal Ahmed",
+    city: "Lahore",
+    rating: 5,
+    date: "Dec 2026",
+    category: "thermal",
+    productLabel: "Thermal Fabric Henley",
+    variant: "3-Pack · Rust, Olive, Charcoal · L",
+    title: "Best winter value in Pakistan",
+    body: "Ordered the 3-pack bundle and the waffle knit feels genuinely thick and soft. Zero shrinkage after the first wash and fits cleanly on the shoulders.",
+    verified: true,
+  },
+  {
+    id: "rev-02",
+    name: "Hamza Tariq",
+    city: "Karachi",
+    rating: 5,
+    date: "Dec 2026",
+    category: "irish",
+    productLabel: "Irish Fabric Shirt",
+    variant: "Dusty Teal · M",
+    title: "Band collar sits perfectly",
+    body: "Really like the clean pocket-free front look. Fabric breathes easily in Karachi weather and the stitching around the cuffs looks premium.",
+    verified: true,
+  },
+  {
+    id: "rev-03",
+    name: "Usman Raza",
+    city: "Islamabad",
+    rating: 5,
+    date: "Dec 2026",
+    category: "thermal",
+    productLabel: "Thermal Fabric Henley",
+    variant: "6-Pack Bundle · XL",
+    title: "Grabbed the 6-pack with free delivery",
+    body: "At Rs. 1,000 per piece with free delivery, it was an easy decision. Came neatly packed in two days with WhatsApp confirmation before dispatch.",
+    verified: true,
+  },
+  {
+    id: "rev-04",
+    name: "Saad Mahmood",
+    city: "Rawalpindi",
+    rating: 5,
+    date: "Dec 2026",
+    category: "irish",
+    productLabel: "Irish Fabric Shirt",
+    variant: "Jet Black · L",
+    title: "Exact same shade as the studio photo",
+    body: "Wore the Jet Black shirt to a family dinner and got compliments right away. Matte buttons and the smooth collar give it a tailored minimalist finish.",
+    verified: true,
+  },
+  {
+    id: "rev-05",
+    name: "Zainab Kamran",
+    city: "Faisalabad",
+    rating: 5,
+    date: "Dec 2026",
+    category: "thermal",
+    productLabel: "Thermal Fabric Henley",
+    variant: "3-Pack · Oatmeal, Camel, Steel Blue · M",
+    title: "Gift for my brother — loved it",
+    body: "Ordered three shades for my brother using the mix-and-match picker. The Oatmeal and Camel tones look rich and classy in person.",
+    verified: true,
+  },
+  {
+    id: "rev-06",
+    name: "Fahad Qureshi",
+    city: "Multan",
+    rating: 5,
+    date: "Nov 2026",
+    category: "irish",
+    productLabel: "Irish Fabric Shirt",
+    variant: "Off-White · L",
+    title: "Clean drape, not see-through",
+    body: "Usually off-white shirts feel thin, but this Irish linen-cotton blend has nice weight and holds shape through the day.",
+    verified: true,
+  },
+  {
+    id: "rev-07",
+    name: "Daniyal Afridi",
+    city: "Peshawar",
+    rating: 5,
+    date: "Nov 2026",
+    category: "thermal",
+    productLabel: "Thermal Fabric Henley",
+    variant: "Rust · M",
+    title: "Super warm for layering",
+    body: "Great under a denim jacket or puffer vest. Ribbed sleeves stay snug without losing elasticity. Ordering the 3-pack next.",
+    verified: true,
+  },
+  {
+    id: "rev-08",
+    name: "Hassan Butt",
+    city: "Sialkot",
+    rating: 5,
+    date: "Nov 2026",
+    category: "irish",
+    productLabel: "Irish Fabric Shirt",
+    variant: "Cocoa Brown · XL",
+    title: "Fast COD and exact sizing",
+    body: "Followed the size chart in inches and XL fits spot-on. Easy cash on delivery experience and smooth packaging.",
+    verified: true,
+  },
+  {
+    id: "rev-09",
+    name: "Arslan Malik",
+    city: "Gujranwala",
+    rating: 4,
+    date: "Nov 2026",
+    category: "thermal",
+    productLabel: "Thermal Fabric Henley",
+    variant: "Charcoal · L",
+    title: "Very good fabric for the price",
+    body: "Comfortable cotton feel and solid stitching. Delivery took 3 days instead of 2, but the quality more than made up for it.",
+    verified: true,
+  },
+  {
+    id: "rev-10",
+    name: "Omar Sheikh",
+    city: "Hyderabad",
+    rating: 5,
+    date: "Nov 2026",
+    category: "irish",
+    productLabel: "Irish Fabric Shirt",
+    variant: "Khaki · M",
+    title: "Effortless smart-casual shirt",
+    body: "Pairs nicely with dark chinos or jeans. Loved being able to check the back view before ordering on the site.",
+    verified: true,
+  },
+  {
+    id: "rev-11",
+    name: "Talha Siddiqui",
+    city: "Quetta",
+    rating: 5,
+    date: "Nov 2026",
+    category: "thermal",
+    productLabel: "Thermal Fabric Henley",
+    variant: "3-Pack · Steel Blue, Olive, Rust · L",
+    title: "Delivered safely all the way to Quetta",
+    body: "Warm enough for Quetta evenings and soft enough for indoor wear. Very happy with the colors and neat placket buttons.",
+    verified: true,
+  },
+  {
+    id: "rev-12",
+    name: "Muneeb Gillani",
+    city: "Bahawalpur",
+    rating: 5,
+    date: "Oct 2026",
+    category: "irish",
+    productLabel: "Irish Fabric Shirt",
+    variant: "Plum · M",
+    title: "Unique shade you don't find everywhere",
+    body: "Deep plum looks classy without being loud. Smooth exchange policy gave me peace of mind, though M fit right out of the bag.",
+    verified: true,
+  },
+];
