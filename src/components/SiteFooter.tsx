@@ -138,6 +138,10 @@ export function SiteFooter({
         </div>
       </div>
 
+      <div className="kp-bf-watermark" aria-hidden="true">
+        <span>{brandName.toUpperCase()}</span>
+      </div>
+
       <div className="kp-bf-bottom">
         <span>
           © {new Date().getFullYear()} {brandName}. All rights reserved.

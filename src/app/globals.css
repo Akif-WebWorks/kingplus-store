@@ -4540,6 +4540,545 @@ body,
   border-color: rgba(244, 241, 234, 0.12);
 }
 
+/* =====================================================================
+   Angled Perspective Clothing Rack Hero (Fable 5.2 Showroom Style)
+   ===================================================================== */
+
+.kp-ar-hero {
+  position: relative;
+  width: 100%;
+  background: linear-gradient(180deg, #efece5 0%, #eae6de 100%);
+  border-bottom: 1px solid var(--border-hairline);
+  padding: clamp(18px, 3vw, 34px) clamp(18px, 4vw, 56px) 0;
+  overflow: hidden;
+}
+
+.kp-ar-left-rail {
+  position: absolute;
+  left: clamp(14px, 2vw, 28px);
+  top: 50%;
+  transform: translateY(-54%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+  z-index: 5;
+}
+
+.kp-ar-left-track {
+  position: relative;
+  width: 1px;
+  height: 76px;
+  background: rgba(23, 22, 20, 0.16);
+}
+
+.kp-ar-left-thumb {
+  position: absolute;
+  left: -1px;
+  width: 3px;
+  height: 28%;
+  border-radius: 999px;
+  background: var(--ink-primary);
+  transition: top 0.55s var(--ease-spring);
+}
+
+.kp-ar-grid {
+  max-width: 1240px;
+  margin: 0 auto;
+  min-height: clamp(460px, 64vh, 620px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(0, 0.82fr);
+  align-items: center;
+  gap: clamp(20px, 4vw, 56px);
+  padding-left: clamp(0px, 2vw, 28px);
+}
+
+/* LEFT: Angled perspective steel rod + receding stacked shirts */
+.kp-ar-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(420px, 56vh, 540px);
+  display: flex;
+  align-items: center;
+  overflow: visible;
+}
+
+.kp-ar-rod {
+  position: absolute;
+  top: 11%;
+  left: -6%;
+  width: 98%;
+  height: 3.5px;
+  background: linear-gradient(90deg, #171614 0%, #3b352f 65%, rgba(23, 22, 20, 0.25) 100%);
+  transform: rotate(4.2deg);
+  transform-origin: left center;
+  border-radius: 999px;
+  box-shadow: 0 3px 8px rgba(23, 22, 20, 0.18);
+  z-index: 1;
+}
+
+.kp-ar-rack {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+}
+
+.kp-ar-garment {
+  position: absolute;
+  top: 6%;
+  left: 0;
+  width: clamp(235px, 29vw, 355px);
+  height: 90%;
+  transform-origin: top center;
+  transition: transform 0.72s var(--ease-spring), opacity 0.55s ease, filter 0.55s ease;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.kp-ar-garment.is-front {
+  filter: drop-shadow(0 26px 32px rgba(24, 20, 14, 0.22));
+}
+
+.kp-ar-garment.is-back-depth {
+  filter: drop-shadow(0 16px 22px rgba(24, 20, 14, 0.16));
+}
+
+.kp-ar-garment.is-back-depth:hover {
+  filter: drop-shadow(0 22px 28px rgba(24, 20, 14, 0.24)) brightness(1.03);
+}
+
+.kp-ar-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: top center;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 0.75s var(--ease-smooth);
+}
+
+.kp-ar-img.is-back-img {
+  opacity: 0;
+}
+
+.kp-ar-img.is-back-img.is-shown {
+  opacity: 1;
+}
+
+.kp-ar-img.is-front-img.is-hidden {
+  opacity: 0;
+}
+
+/* RIGHT: Pure Editorial Garment Spec Column */
+.kp-ar-info {
+  position: relative;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 12px 0;
+}
+
+.kp-ar-filter-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.kp-ar-filter-row button {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  padding-bottom: 4px;
+  border-bottom: 1.5px solid transparent;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.kp-ar-filter-row button:hover {
+  color: var(--ink-primary);
+}
+
+.kp-ar-filter-row button.is-active {
+  color: var(--ink-primary);
+  border-bottom-color: var(--ink-primary);
+}
+
+.kp-ar-counter {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: var(--ink-muted);
+  margin-bottom: 8px;
+}
+
+.kp-ar-title {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-serif);
+  font-size: clamp(36px, 4.2vw, 54px);
+  line-height: 1.02;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+  animation: kp-ar-title-in 0.45s var(--ease-spring);
+}
+
+.kp-ar-title-color {
+  font-style: italic;
+  font-weight: 400;
+  color: var(--ink-secondary);
+}
+
+@keyframes kp-ar-title-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kp-ar-divider {
+  width: 28px;
+  height: 1px;
+  background: var(--border-strong);
+  margin: 18px 0 14px;
+}
+
+.kp-ar-desc {
+  font-size: 13.5px;
+  line-height: 1.62;
+  color: var(--ink-secondary);
+  max-width: 36ch;
+}
+
+.kp-ar-specs {
+  width: 100%;
+  max-width: 320px;
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kp-ar-specs > div {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 12px;
+  align-items: baseline;
+}
+
+.kp-ar-specs dt {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.kp-ar-specs dd {
+  color: var(--ink-primary);
+  font-weight: 500;
+}
+
+.kp-ar-cta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-top: 24px;
+}
+
+.kp-ar-price {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.kp-ar-view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink-primary);
+  padding-bottom: 4px;
+  border-bottom: 1.5px solid var(--ink-primary);
+  transition: opacity 0.2s ease, transform 0.2s var(--ease-spring);
+}
+
+.kp-ar-view-btn:hover {
+  opacity: 0.68;
+  transform: translateY(-1px);
+}
+
+.kp-ar-bundle-note {
+  margin-top: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-olive);
+}
+
+/* Bottom Showroom Bar */
+.kp-ar-bottom {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 16px 0 20px;
+  border-top: 1px solid rgba(23, 22, 20, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kp-ar-bottom-left {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--ink-muted);
+}
+
+.kp-ar-bottom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.kp-ar-arrow {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-primary);
+  background: rgba(255, 253, 249, 0.6);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.kp-ar-arrow:hover {
+  background: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: var(--ink-inverse);
+}
+
+.kp-ar-bottom-count {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--ink-primary);
+  min-width: 52px;
+  text-align: center;
+}
+
+@media (max-width: 960px) {
+  .kp-ar-left-rail {
+    display: none;
+  }
+  .kp-ar-grid {
+    padding-left: 0;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: auto;
+    gap: 10px;
+  }
+  .kp-ar-stage {
+    height: 360px;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .kp-ar-rod {
+    top: 9%;
+    left: 2%;
+    width: 104%;
+  }
+  .kp-ar-garment {
+    left: 6%;
+    width: 215px;
+    height: 92%;
+  }
+  .kp-ar-info {
+    align-items: center;
+    text-align: center;
+    padding: 4px 4px 20px;
+  }
+  .kp-ar-desc {
+    max-width: 44ch;
+  }
+  .kp-ar-specs {
+    margin-left: auto;
+    margin-right: auto;
+    text-align: left;
+  }
+  .kp-ar-cta-row {
+    justify-content: center;
+  }
+  .kp-ar-hide-mobile {
+    display: none;
+  }
+  .kp-ar-bottom-left {
+    gap: 12px;
+    font-size: 9.5px;
+    letter-spacing: 0.14em;
+  }
+}
+
+@media (max-width: 480px) {
+  .kp-ar-stage {
+    height: 300px;
+  }
+  .kp-ar-garment {
+    left: 3%;
+    width: 185px;
+  }
+}
+
+/* =====================================================================
+   Giant Image-Masked KINGPLUS Letters Banner ("Wait for the letters")
+   ===================================================================== */
+
+.kp-letters-banner {
+  width: 100%;
+  background: var(--bg-studio);
+  padding: clamp(46px, 7vw, 88px) clamp(12px, 3vw, 32px);
+  text-align: center;
+  overflow: hidden;
+  border-top: 1px solid var(--border-hairline);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.kp-letters-top {
+  font-family: var(--font-serif);
+  font-size: clamp(22px, 3vw, 36px);
+  font-weight: 500;
+  color: var(--ink-primary);
+  margin-bottom: clamp(4px, 1vw, 12px);
+}
+
+.kp-letters-word {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  line-height: 0.86;
+}
+
+.kp-letters-word span {
+  font-family: var(--font-sans);
+  font-size: clamp(54px, 17vw, 240px);
+  font-weight: 900;
+  letter-spacing: -0.055em;
+  line-height: 0.86;
+  color: transparent;
+  background-image: url("/images/editorial-rack.jpg");
+  background-size: 135% auto;
+  background-position: 0% 42%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: kp-letters-pan 18s ease-in-out infinite alternate;
+  user-select: none;
+}
+
+@keyframes kp-letters-pan {
+  from {
+    background-position: 0% 36%;
+  }
+  to {
+    background-position: 100% 56%;
+  }
+}
+
+.kp-letters-bottom {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: clamp(22px, 3vw, 34px);
+  font-weight: 400;
+  color: var(--ink-secondary);
+  margin-top: clamp(8px, 1.4vw, 16px);
+}
+
+/* Giant Dark Watermark inside Black Footer (matching reference video frame 20) */
+.kp-bf-watermark {
+  max-width: 1180px;
+  margin: 34px auto -16px;
+  overflow: hidden;
+  text-align: center;
+  line-height: 0.82;
+  pointer-events: none;
+  user-select: none;
+}
+
+.kp-bf-watermark span {
+  display: inline-block;
+  font-family: var(--font-sans);
+  font-size: clamp(52px, 14vw, 188px);
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  color: transparent;
+  background-image: url("/images/editorial-rack.jpg");
+  background-size: 120% auto;
+  background-position: center 45%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  opacity: 0.28;
+}
+
+/* Dark Mode Overrides for Angled Rack Hero & Letters */
+[data-theme="dark"] .kp-ar-hero {
+  background: linear-gradient(180deg, #161411 0%, #11100e 100%);
+}
+
+[data-theme="dark"] .kp-ar-rod {
+  background: linear-gradient(90deg, #d7d1c6 0%, #9b9387 65%, rgba(215, 209, 198, 0.22) 100%);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme="dark"] .kp-ar-left-track {
+  background: rgba(244, 241, 234, 0.2);
+}
+
+[data-theme="dark"] .kp-ar-bottom {
+  border-top-color: rgba(244, 241, 234, 0.1);
+}
+
+[data-theme="dark"] .kp-ar-arrow {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+[data-theme="dark"] .kp-ar-bundle-note {
+  color: #c3dc82;
+}
+
+[data-theme="dark"] .kp-ar-garment.is-front {
+  filter: drop-shadow(0 28px 36px rgba(0, 0, 0, 0.55));
+}
+
+[data-theme="dark"] .kp-ar-garment.is-back-depth {
+  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.42));
+}
+
+
 
 
 

@@ -37,6 +37,7 @@ import {
 import { formatPrice, formatWhatsAppNumber } from "@/lib/format";
 import { generateEventId, getMetaCookies, trackPixelEvent } from "@/lib/pixel";
 import { ConfettiBurst } from "@/components/ConfettiBurst";
+import { AngledRackHero } from "@/components/AngledRackHero";
 import { ReviewsSection } from "@/components/ReviewsSection";
 import { SiteFooter } from "@/components/SiteFooter";
 import {
@@ -72,7 +73,6 @@ export function StorefrontClient({
 }: StorefrontClientProps) {
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [viewMode, setViewMode] = useState<"rack" | "focus">("rack");
-  const [heroModelIdx, setHeroModelIdx] = useState<number>(0);
   const [activeIndex, setActiveIndex] = useState<number>(() => {
     if (collectionFilter === "irish") {
       const idx = initialProducts.findIndex((p) => matchesIrish(p));
@@ -836,25 +836,6 @@ export function StorefrontClient({
   const primaryGalleryItem = activeGallery[safeGalleryIdx] ?? activeGallery[0];
   const allGalleryThumbs = activeGallery.map((item, idx) => ({ ...item, idx }));
 
-  const heroModels = products
-    .filter((p) => isIrishProduct(p))
-    .map((p) => ({ product: p, modelSrc: getModelImage(p) }))
-    .filter((x): x is { product: Product; modelSrc: string } =>
-      Boolean(x.modelSrc)
-    );
-  const safeHeroIdx = heroModels.length
-    ? ((heroModelIdx % heroModels.length) + heroModels.length) % heroModels.length
-    : 0;
-  const heroPrev =
-    heroModels.length > 1
-      ? heroModels[(safeHeroIdx - 1 + heroModels.length) % heroModels.length]
-      : null;
-  const heroCenter = heroModels[safeHeroIdx] ?? null;
-  const heroNext =
-    heroModels.length > 1
-      ? heroModels[(safeHeroIdx + 1) % heroModels.length]
-      : null;
-
   return (
     <div className="kp-shell">
       <ConfettiBurst triggerKey={confettiKey} originYRatio={confettiOriginY} />
@@ -1096,146 +1077,13 @@ export function StorefrontClient({
                 </nav>
               </div>
             ) : (
-              heroCenter && (
-                <section
-                  className="kp-hero-runway"
-                  aria-label="Irish Collar-Neck Shirt Model Lookbook"
-                >
-                  <div className="kp-hero-runway-head">
-                    <div className="kp-stage-eyebrow-label">
-                      Lookbook · Band Collar · No Front Pocket
-                    </div>
-                    <div className="kp-hero-runway-sub">
-                      Tap pin <strong>1</strong> or any look to inspect all studio angles &amp; order COD.
-                    </div>
-                  </div>
-
-                  <div className="kp-runway-stage">
-                    <button
-                      id="hero-model-prev"
-                      type="button"
-                      className="kp-circle-arrow is-left"
-                      onClick={() =>
-                        setHeroModelIdx(
-                          (i) => (i - 1 + heroModels.length) % heroModels.length
-                        )
-                      }
-                      aria-label="Previous collar-neck model look"
-                    >
-                      <ChevronLeft size={20} strokeWidth={1.6} />
-                    </button>
-
-                    {heroPrev && (
-                      <button
-                        type="button"
-                        className="kp-runway-slide is-side"
-                        onClick={() =>
-                          setHeroModelIdx(
-                            (i) => (i - 1 + heroModels.length) % heroModels.length
-                          )
-                        }
-                        aria-label={`View ${heroPrev.product.colorName} on model`}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={heroPrev.modelSrc}
-                          alt={`${heroPrev.product.colorName} Irish collar-neck shirt on model`}
-                          className="kp-runway-img"
-                        />
-                      </button>
-                    )}
-
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      className="kp-runway-slide is-center"
-                      onClick={() => {
-                        const gi = products.findIndex(
-                          (p) => p.id === heroCenter.product.id
-                        );
-                        if (gi >= 0) openFocusForIndex(gi);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          const gi = products.findIndex(
-                            (p) => p.id === heroCenter.product.id
-                          );
-                          if (gi >= 0) openFocusForIndex(gi);
-                        }
-                      }}
-                      aria-label={`Shop ${heroCenter.product.colorName} Irish Collar-Neck Shirt`}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={heroCenter.modelSrc}
-                        alt={`${heroCenter.product.colorName} Irish collar-neck shirt modeled`}
-                        className="kp-runway-img"
-                      />
-                      <span className="kp-runway-badge">
-                        Collar-Neck · {heroCenter.product.colorName}
-                      </span>
-                      <button
-                        id="hero-hotspot-pin"
-                        type="button"
-                        className="kp-runway-pin"
-                        aria-label={`Quick shop ${heroCenter.product.colorName} shirt`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const gi = products.findIndex(
-                            (p) => p.id === heroCenter.product.id
-                          );
-                          if (gi >= 0) openFocusForIndex(gi);
-                        }}
-                      >
-                        1
-                      </button>
-                    </div>
-
-                    {heroNext && (
-                      <button
-                        type="button"
-                        className="kp-runway-slide is-side"
-                        onClick={() =>
-                          setHeroModelIdx((i) => (i + 1) % heroModels.length)
-                        }
-                        aria-label={`View ${heroNext.product.colorName} on model`}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={heroNext.modelSrc}
-                          alt={`${heroNext.product.colorName} Irish collar-neck shirt on model`}
-                          className="kp-runway-img"
-                        />
-                      </button>
-                    )}
-
-                    <button
-                      id="hero-model-next"
-                      type="button"
-                      className="kp-circle-arrow is-right"
-                      onClick={() =>
-                        setHeroModelIdx((i) => (i + 1) % heroModels.length)
-                      }
-                      aria-label="Next collar-neck model look"
-                    >
-                      <ChevronRight size={20} strokeWidth={1.6} />
-                    </button>
-                  </div>
-
-                  <div className="kp-runway-meta-row">
-                    <div className="kp-runway-progress" aria-hidden="true">
-                      <div
-                        className="kp-runway-progress-fill"
-                        style={{
-                          width: `${100 / Math.max(1, heroModels.length)}%`,
-                          transform: `translateX(${safeHeroIdx * 100}%)`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                </section>
-              )
+              <AngledRackHero
+                products={products}
+                currency={settings.currency}
+                withV2={withV2}
+                getBackImage={getBackImage}
+                onSelectProduct={(gi) => openFocusForIndex(gi)}
+              />
             )}
 
             {isCollectionPage ? (
@@ -2130,6 +1978,15 @@ export function StorefrontClient({
             </div>
           </div>
         </div>
+      </section>
+
+      {/* Editorial Giant Image-Masked Letters Banner ("Wait for the letters") */}
+      <section className="kp-letters-banner" aria-label="KingPlus Editorial Wordmark">
+        <div className="kp-letters-top">Cut once.</div>
+        <div className="kp-letters-word" aria-hidden="true">
+          <span>KINGPLUS</span>
+        </div>
+        <div className="kp-letters-bottom">Worn across Pakistan.</div>
       </section>
 
       {/* Trustpilot / Judge.me-style Pakistan Customer Reviews */}
