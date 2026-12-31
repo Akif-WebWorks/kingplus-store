@@ -491,7 +491,7 @@ export function StorefrontClient({
   function withV2(src: string): string {
     if (!src) return src;
     if (src.startsWith("/images/") && !src.includes("?v=")) {
-      return `${src}?v=5`;
+      return `${src}?v=6`;
     }
     return src;
   }
