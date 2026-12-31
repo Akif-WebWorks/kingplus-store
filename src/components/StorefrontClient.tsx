@@ -681,7 +681,7 @@ export function StorefrontClient({
   function withV2(src: string): string {
     if (!src) return src;
     if (src.startsWith("/images/") && !src.includes("?v=")) {
-      return `${src}?v=8`;
+      return `${src}?v=9`;
     }
     return src;
   }
@@ -1978,15 +1978,6 @@ export function StorefrontClient({
             </div>
           </div>
         </div>
-      </section>
-
-      {/* Editorial Giant Image-Masked Letters Banner ("Wait for the letters") */}
-      <section className="kp-letters-banner" aria-label="KingPlus Editorial Wordmark">
-        <div className="kp-letters-top">Cut once.</div>
-        <div className="kp-letters-word" aria-hidden="true">
-          <span>KINGPLUS</span>
-        </div>
-        <div className="kp-letters-bottom">Worn across Pakistan.</div>
       </section>
 
       {/* Trustpilot / Judge.me-style Pakistan Customer Reviews */}

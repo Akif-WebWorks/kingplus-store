@@ -21,7 +21,7 @@ export function AngledRackHero({
   getBackImage,
   onSelectProduct,
 }: AngledRackHeroProps) {
-  const [rackFilter, setRackFilter] = useState<"all" | "thermal" | "irish">("all");
+  const [rackFilter, setRackFilter] = useState<"thermal" | "irish">("thermal");
   const [activeIdx, setActiveIdx] = useState<number>(0);
   const [isBackHover, setIsBackHover] = useState<boolean>(false);
   const touchStartX = useRef<number | null>(null);
@@ -31,17 +31,7 @@ export function AngledRackHero({
       p.id.startsWith("kp-irish-") ||
       p.collectionName.toLowerCase().includes("irish");
     if (rackFilter === "irish") return products.filter(isIrish);
-    if (rackFilter === "thermal") return products.filter((p) => !isIrish(p));
-    // Interleave lead thermal & irish first for a rich winter-forward showroom rail
-    const thermal = products.filter((p) => !isIrish(p));
-    const irish = products.filter(isIrish);
-    const out: Product[] = [];
-    const maxLen = Math.max(thermal.length, irish.length);
-    for (let i = 0; i < maxLen; i++) {
-      if (thermal[i]) out.push(thermal[i]);
-      if (irish[i]) out.push(irish[i]);
-    }
-    return out;
+    return products.filter((p) => !isIrish(p));
   }, [products, rackFilter]);
 
   const count = visibleProducts.length;
@@ -54,7 +44,7 @@ export function AngledRackHero({
     setActiveIdx((prev) => (prev + delta + count) % count);
   }
 
-  function handleFilter(next: "all" | "thermal" | "irish") {
+  function handleFilter(next: "thermal" | "irish") {
     setRackFilter(next);
     setActiveIdx(0);
     setIsBackHover(false);
@@ -183,15 +173,6 @@ export function AngledRackHero({
         {/* RIGHT: Pure Editorial Garment Spec Column */}
         <div className="kp-ar-info">
           <div className="kp-ar-filter-row" role="tablist" aria-label="Filter hero rail">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={rackFilter === "all"}
-              className={rackFilter === "all" ? "is-active" : ""}
-              onClick={() => handleFilter("all")}
-            >
-              All
-            </button>
             <button
               type="button"
               role="tab"
