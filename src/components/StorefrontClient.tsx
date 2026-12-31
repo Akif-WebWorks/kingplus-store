@@ -59,7 +59,7 @@ export function StorefrontClient({
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const [selectedSize, setSelectedSize] = useState<GarmentSize>("M");
   const [productQty, setProductQty] = useState<number>(1);
-  const [selectedBundleQty, setSelectedBundleQty] = useState<1 | 3 | 6 | 9>(3);
+  const [selectedBundleQty, setSelectedBundleQty] = useState<1 | 3 | 6>(3);
   const [bundleSlots, setBundleSlots] = useState<
     { productId: string; size: GarmentSize }[]
   >([]);
@@ -227,7 +227,7 @@ export function StorefrontClient({
 
   function buildBundleSlots(
     leadProductId: string,
-    qty: 1 | 3 | 6 | 9,
+    qty: 1 | 3 | 6,
     defaultSize: GarmentSize
   ): { productId: string; size: GarmentSize }[] {
     if (!thermalProducts.length) return [];
@@ -1508,7 +1508,7 @@ export function StorefrontClient({
 
               {isThermalProductId(activeProduct.id) ? (
                 <>
-                  {/* Psychological Mix & Match Bundle Selector (Single / 3 / 6 / 9-Pack) */}
+                  {/* Psychological Mix & Match Bundle Selector (Single / 3 / 6-Pack) */}
                   <div className="kp-bundle-wrap">
                     <div className="kp-bundle-head">
                       <span className="kp-section-label">Choose Pack &amp; Save</span>
@@ -1534,30 +1534,37 @@ export function StorefrontClient({
                             className={`kp-bundle-card ${isActive ? "is-active" : ""}`}
                             onClick={() => setSelectedBundleQty(b.qty)}
                           >
-                            {b.tag && <span className="kp-bundle-tag">{b.tag}</span>}
-                            <div className="kp-bundle-title-row">
-                              <span className="kp-bundle-title">{b.title}</span>
+                            <div className="kp-bundle-left">
+                              <div className="kp-bundle-title-row">
+                                <span className="kp-bundle-title">{b.title}</span>
+                                {b.tag && (
+                                  <span className="kp-bundle-tag">{b.tag}</span>
+                                )}
+                              </div>
+                              {b.freeDelivery ? (
+                                <span className="kp-bundle-free">
+                                  Free Delivery · All Pakistan
+                                </span>
+                              ) : (
+                                <span className="kp-bundle-ship-note">
+                                  + Rs. {settings.shippingFlatPkr} delivery
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="kp-bundle-right">
+                              <div className="kp-bundle-price-row">
+                                <span className="kp-bundle-old">
+                                  {formatPrice(b.compareTotalPkr, settings.currency)}
+                                </span>
+                                <span className="kp-bundle-price">
+                                  {formatPrice(b.totalPkr, settings.currency)}
+                                </span>
+                              </div>
                               <span className="kp-bundle-per">
                                 {formatPrice(b.perPiecePkr, settings.currency)}/pc
                               </span>
                             </div>
-                            <div className="kp-bundle-price-row">
-                              <span className="kp-bundle-price">
-                                {formatPrice(b.totalPkr, settings.currency)}
-                              </span>
-                              <span className="kp-bundle-old">
-                                {formatPrice(b.compareTotalPkr, settings.currency)}
-                              </span>
-                            </div>
-                            {b.freeDelivery ? (
-                              <span className="kp-bundle-free">
-                                Free Delivery All Over PK
-                              </span>
-                            ) : (
-                              <span className="kp-bundle-ship-note">
-                                + Rs. {settings.shippingFlatPkr} delivery
-                              </span>
-                            )}
                           </button>
                         );
                       })}
@@ -1979,12 +1986,7 @@ export function StorefrontClient({
                       <div className="kp-cart-savings-row">
                         <span>
                           Bundle Savings (
-                          {cartThermalQty >= 9
-                            ? "9-Pack"
-                            : cartThermalQty >= 6
-                            ? "6-Pack"
-                            : "3-Pack"}
-                          )
+                          {cartThermalQty >= 6 ? "6-Pack" : "3-Pack"})
                         </span>
                         <span>
                           -{formatPrice(bundleDiscount, settings.currency)}

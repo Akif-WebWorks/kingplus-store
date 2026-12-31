@@ -4,7 +4,7 @@ export const THERMAL_SINGLE_PRICE = 1750;
 export const THERMAL_COMPARE_PRICE = 2000;
 
 export interface ThermalBundleOption {
-  qty: 1 | 3 | 6 | 9;
+  qty: 1 | 3 | 6;
   title: string;
   tag: string | null;
   totalPkr: number;
@@ -45,16 +45,6 @@ export const THERMAL_BUNDLES: ThermalBundleOption[] = [
     bundleDiscountPkr: 1501,
     freeDelivery: true,
   },
-  {
-    qty: 9,
-    title: "9-Pack",
-    tag: "Save Big",
-    totalPkr: 12599,
-    compareTotalPkr: 18000,
-    perPiecePkr: 1400,
-    bundleDiscountPkr: 3151,
-    freeDelivery: true,
-  },
 ];
 
 export function isThermalProductId(productId: string): boolean {
@@ -63,17 +53,13 @@ export function isThermalProductId(productId: string): boolean {
 
 /**
  * Computes the automatic Thermal Henley bundle discount for any cart mix
- * (supports mixing and matching colors & sizes freely).
+ * (supports mixing and matching colors & sizes freely, up to 6-Pack tiers).
  */
 export function computeThermalBundleDiscount(thermalQty: number): number {
   let remaining = Math.max(0, Math.floor(thermalQty));
   let discount = 0;
 
-  while (remaining >= 9) {
-    discount += 3151;
-    remaining -= 9;
-  }
-  if (remaining >= 6) {
+  while (remaining >= 6) {
     discount += 1501;
     remaining -= 6;
   }
