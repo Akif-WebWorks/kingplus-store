@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   ArrowRight,
   Check,
   ChevronLeft,
   ChevronRight,
+  LayoutGrid,
   MessageCircle,
   Minus,
   Moon,
@@ -42,21 +44,44 @@ import {
   THERMAL_BUNDLES,
 } from "@/lib/bundles";
 
+export type CollectionFilter = "all" | "irish" | "thermal";
+
 interface StorefrontClientProps {
   initialProducts: Product[];
   settings: PublicSettings;
+  collectionFilter?: CollectionFilter;
+  isCollectionPage?: boolean;
 }
 
 const CART_STORAGE_KEY = "kingplus_cart_v1";
 const THEME_STORAGE_KEY = "kingplus_theme_v1";
 
+function matchesIrish(prod: Product): boolean {
+  return (
+    prod.id.startsWith("kp-irish-") ||
+    prod.collectionName.toLowerCase().includes("irish")
+  );
+}
+
 export function StorefrontClient({
   initialProducts,
   settings,
+  collectionFilter = "all",
+  isCollectionPage = false,
 }: StorefrontClientProps) {
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [viewMode, setViewMode] = useState<"rack" | "focus">("rack");
-  const [activeIndex, setActiveIndex] = useState<number>(0);
+  const [activeIndex, setActiveIndex] = useState<number>(() => {
+    if (collectionFilter === "irish") {
+      const idx = initialProducts.findIndex((p) => matchesIrish(p));
+      return idx >= 0 ? idx : 0;
+    }
+    if (collectionFilter === "thermal") {
+      const idx = initialProducts.findIndex((p) => !matchesIrish(p));
+      return idx >= 0 ? idx : 0;
+    }
+    return 0;
+  });
   const [selectedSize, setSelectedSize] = useState<GarmentSize>("M");
   const [productQty, setProductQty] = useState<number>(1);
   const [selectedBundleQty, setSelectedBundleQty] = useState<1 | 3 | 6>(3);
@@ -712,15 +737,17 @@ export function StorefrontClient({
     const henley = products.filter((p) => !isIrishProduct(p));
     const groups: {
       key: string;
+      href: string;
       eyebrow: string;
       title: string;
       subtitle: string;
       items: Product[];
       isIrish: boolean;
     }[] = [];
-    if (irish.length > 0) {
+    if (irish.length > 0 && collectionFilter !== "thermal") {
       groups.push({
         key: "irish",
+        href: "/collections/irish",
         eyebrow: "New Release · Pure Irish Linen-Cotton",
         title: "Irish Fabric Shirt Collection",
         subtitle: "Mandarin band collar · No front pocket · Cash on Delivery",
@@ -728,9 +755,10 @@ export function StorefrontClient({
         isIrish: true,
       });
     }
-    if (henley.length > 0) {
+    if (henley.length > 0 && collectionFilter !== "irish") {
       groups.push({
         key: "henley",
+        href: "/collections/thermal",
         eyebrow: "Winter Studio Drop · Heavyweight Waffle Knit",
         title: "Thermal Fabric Henley Rack",
         subtitle: "100% combed cotton · Pre-shrunk regular fit · Cash on Delivery",
@@ -739,7 +767,7 @@ export function StorefrontClient({
       });
     }
     return groups;
-  }, [products]);
+  }, [products, collectionFilter]);
 
   const [rackActiveMap, setRackActiveMap] = useState<Record<string, number>>({
     irish: 0,
@@ -862,25 +890,48 @@ export function StorefrontClient({
       <ConfettiBurst triggerKey={confettiKey} originYRatio={confettiOriginY} />
       {/* Minimal Studio Header (Zero Admin link exposed on frontend) */}
       <header className="kp-header">
-        <button
-          id="brand-home-btn"
-          className="kp-brand-btn"
-          onClick={() => setViewMode("rack")}
-          aria-label="KingPlus Home Rack"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={withV2("/images/kingplus-logo.png")}
-            alt={`${settings.brandName} — ${settings.tagline}`}
-            className="kp-brand-logo"
-          />
-        </button>
+        {isCollectionPage ? (
+          <Link
+            id="brand-home-btn"
+            href="/"
+            className="kp-brand-btn"
+            aria-label="KingPlus Home Rack"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={withV2("/images/kingplus-logo.png")}
+              alt={`${settings.brandName} — ${settings.tagline}`}
+              className="kp-brand-logo"
+            />
+          </Link>
+        ) : (
+          <button
+            id="brand-home-btn"
+            className="kp-brand-btn"
+            onClick={() => setViewMode("rack")}
+            aria-label="KingPlus Home Rack"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={withV2("/images/kingplus-logo.png")}
+              alt={`${settings.brandName} — ${settings.tagline}`}
+              className="kp-brand-logo"
+            />
+          </button>
+        )}
 
         <div className="kp-header-center">
           Irish Fabric &nbsp;·&nbsp; Thermal Henley &nbsp;·&nbsp; Delivery All Over Pakistan
         </div>
 
         <nav className="kp-header-actions" aria-label="Primary Navigation">
+          <Link
+            id="nav-collections-link"
+            href="/collections"
+            className={`kp-nav-link ${isCollectionPage ? "is-active" : ""}`}
+          >
+            Collections
+          </Link>
           <button
             id="open-size-guide-nav"
             className="kp-nav-link"
@@ -899,6 +950,13 @@ export function StorefrontClient({
           >
             Track Order
           </button>
+          <Link
+            href="/collections"
+            className={`kp-mobile-icon-btn ${isCollectionPage ? "is-active" : ""}`}
+            aria-label="Collections"
+          >
+            <LayoutGrid size={16} strokeWidth={1.8} />
+          </Link>
           <button
             className="kp-mobile-icon-btn"
             aria-label="Track Order"
@@ -993,18 +1051,77 @@ export function StorefrontClient({
           </div>
         )}
 
-        {/* MODE 1: Try the Look Left-Side 3D Perspective Runway Hero + Stacked Racks */}
+        {/* MODE 1: Homepage Hero or Dedicated Collection Header + Exact Same Interactive Racks */}
         {viewMode === "rack" ? (
           <div>
-            <TryLookHero
-              items={tryLookItems}
-              onSelectProduct={(productId) => {
-                const gi = products.findIndex((p) => p.id === productId);
-                if (gi >= 0) openFocusForIndex(gi);
-              }}
-            />
+            {isCollectionPage ? (
+              <div className="kp-collection-hero">
+                <div className="kp-stage-eyebrow-label">
+                  {collectionFilter === "irish"
+                    ? "Pure Irish Linen-Cotton · Band Collar"
+                    : collectionFilter === "thermal"
+                    ? "Winter Studio Drop · Bundle Offers"
+                    : "KingPlus Studio · Delivery All Over Pakistan"}
+                </div>
+                <h1 className="kp-collection-title">
+                  {collectionFilter === "irish"
+                    ? "Irish Fabric Shirts"
+                    : collectionFilter === "thermal"
+                    ? "Thermal Fabric Henleys"
+                    : "All Collections"}
+                </h1>
+                <p className="kp-collection-sub">
+                  {collectionFilter === "irish"
+                    ? "Sleek pocket-free mandarin band collar shirts in 6 refined tones. Cash on Delivery all over Pakistan."
+                    : collectionFilter === "thermal"
+                    ? "Heavyweight waffle-knit Henleys with mix-and-match 3-pack & 6-pack bundle pricing."
+                    : "Browse both signature racks — hover any hanger for Back View, tap to inspect in 3D Studio View."}
+                </p>
 
-            <div className="kp-stage-eyebrow" style={{ paddingTop: 26, paddingBottom: 8 }}>
+                <nav
+                  className="kp-collection-tabs"
+                  aria-label="Filter Collections"
+                >
+                  <Link
+                    href="/collections"
+                    className={`kp-collection-tab ${
+                      collectionFilter === "all" ? "is-active" : ""
+                    }`}
+                  >
+                    All Collections
+                  </Link>
+                  <Link
+                    href="/collections/irish"
+                    className={`kp-collection-tab ${
+                      collectionFilter === "irish" ? "is-active" : ""
+                    }`}
+                  >
+                    Irish Fabric Shirts
+                  </Link>
+                  <Link
+                    href="/collections/thermal"
+                    className={`kp-collection-tab ${
+                      collectionFilter === "thermal" ? "is-active" : ""
+                    }`}
+                  >
+                    Thermal Henleys
+                  </Link>
+                </nav>
+              </div>
+            ) : (
+              <TryLookHero
+                items={tryLookItems}
+                onSelectProduct={(productId) => {
+                  const gi = products.findIndex((p) => p.id === productId);
+                  if (gi >= 0) openFocusForIndex(gi);
+                }}
+              />
+            )}
+
+            <div
+              className="kp-stage-eyebrow"
+              style={{ paddingTop: isCollectionPage ? 8 : 26, paddingBottom: 8 }}
+            >
               <div className="kp-stage-eyebrow-label">
                 Delivery All Over Pakistan · Cash on Delivery
               </div>
@@ -1042,6 +1159,15 @@ export function StorefrontClient({
                     <div className="kp-stage-eyebrow-label">{group.eyebrow}</div>
                     <h2 className="kp-rack-section-title">{group.title}</h2>
                     <div className="kp-rack-section-sub">{group.subtitle}</div>
+                    {!isCollectionPage && (
+                      <Link
+                        href={group.href}
+                        className="kp-rack-view-link"
+                      >
+                        <span>View full collection</span>
+                        <ArrowRight size={13} />
+                      </Link>
+                    )}
                   </div>
 
                   <section
@@ -1840,9 +1966,16 @@ export function StorefrontClient({
             </div>
           </div>
           <div className="kp-footer-links">
-            <button onClick={() => { setViewMode("rack"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
-              Shop Racks
-            </button>
+            {isCollectionPage ? (
+              <Link href="/">Home</Link>
+            ) : (
+              <button onClick={() => { setViewMode("rack"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                Home
+              </button>
+            )}
+            <Link href="/collections">Collections</Link>
+            <Link href="/collections/irish">Irish Shirts</Link>
+            <Link href="/collections/thermal">Thermal Henleys</Link>
             <button onClick={() => setSizeGuideOpen(true)}>Size Guide</button>
             <button onClick={() => setTrackOpen(true)}>Track Order</button>
           </div>
