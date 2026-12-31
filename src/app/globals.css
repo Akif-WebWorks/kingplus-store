@@ -5097,31 +5097,24 @@ body,
 }
 
 /* =====================================================================
-   Sticky Scroll-Driven Angled Rack Hero + Top Controller & Swatches
+   Screen-Locked Angled Rack Hero + Top Controller & Swatches
    ===================================================================== */
 
-.kp-ar-scroll-track {
-  position: relative;
-  width: 100%;
-}
-
 @media (min-width: 961px) {
-  .kp-ar-scroll-track {
-    /* Smooth 6-shirt scroll journey without trapping the user */
-    height: 245vh;
-  }
-  .kp-ar-scroll-track .kp-ar-hero {
-    position: sticky;
-    top: 82px;
+  .kp-ar-screen-lock {
     min-height: calc(100vh - 82px);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
   }
-  .kp-ar-scroll-track .kp-ar-grid {
+  .kp-ar-screen-lock .kp-ar-grid {
     flex: 1;
     min-height: auto;
   }
+}
+
+.kp-ar-scroll-hint.is-ready {
+  color: var(--accent-olive);
 }
 
 .kp-ar-top-bar {
