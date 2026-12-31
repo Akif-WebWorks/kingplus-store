@@ -96,6 +96,12 @@ export function StorefrontClient({
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [placedOrder, setPlacedOrder] = useState<OrderRecord | null>(null);
+  const [orderNotifyStatus, setOrderNotifyStatus] = useState<{
+    customerEmailSent: boolean;
+    ownerEmailSent: boolean;
+    whatsappSent: boolean;
+    webhookSent: boolean;
+  } | null>(null);
 
   // Track Order Modal
   const [trackCode, setTrackCode] = useState("");
@@ -558,6 +564,7 @@ export function StorefrontClient({
 
       const order = data.order as OrderRecord;
       setPlacedOrder(order);
+      setOrderNotifyStatus(data.notifications ?? null);
       setCart([]);
       setCheckoutStep("done");
       triggerCelebration(0.42);
@@ -2124,7 +2131,7 @@ export function StorefrontClient({
                     />
                   </div>
                   <div className="kp-field">
-                    <label htmlFor="co-email">Email (Optional)</label>
+                    <label htmlFor="co-email">Email (For Order Receipt)</label>
                     <input
                       id="co-email"
                       type="email"
@@ -2180,7 +2187,7 @@ export function StorefrontClient({
             )}
 
             {checkoutStep === "done" && placedOrder && (
-              <div className="kp-drawer-body" style={{ textAlign: "center", paddingTop: 42 }}>
+              <div className="kp-drawer-body" style={{ textAlign: "center", paddingTop: 32 }}>
                 <div
                   style={{
                     width: 56,
@@ -2191,7 +2198,7 @@ export function StorefrontClient({
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    marginBottom: 16,
+                    marginBottom: 14,
                   }}
                 >
                   <Check size={28} strokeWidth={2.2} />
@@ -2204,15 +2211,62 @@ export function StorefrontClient({
                     marginTop: 8,
                     fontSize: 13.5,
                     color: "var(--ink-secondary)",
+                    lineHeight: 1.5,
                   }}
                 >
                   Your Cash on Delivery order has been received and reserved.
                 </p>
 
+                {/* Live Notification Status Feedback */}
                 <div
                   style={{
-                    marginTop: 22,
-                    padding: 18,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 6,
+                    marginTop: 14,
+                    alignItems: "center",
+                  }}
+                >
+                  {orderNotifyStatus?.whatsappSent && (
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        padding: "5px 12px",
+                        borderRadius: "999px",
+                        background: "var(--status-delivered-bg)",
+                        color: "var(--status-delivered)",
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                      }}
+                    >
+                      <Check size={13} /> Thank-you message sent to your WhatsApp
+                    </span>
+                  )}
+                  {orderNotifyStatus?.customerEmailSent && (
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        padding: "5px 12px",
+                        borderRadius: "999px",
+                        background: "var(--status-confirmed-bg)",
+                        color: "var(--status-confirmed)",
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                      }}
+                    >
+                      <Check size={13} /> Order receipt sent to {placedOrder.email}
+                    </span>
+                  )}
+                </div>
+
+                <div
+                  style={{
+                    marginTop: 18,
+                    padding: 16,
                     borderRadius: "var(--radius-md)",
                     background: "var(--bg-studio)",
                     border: "1px solid var(--border-hairline)",
@@ -2225,19 +2279,37 @@ export function StorefrontClient({
                     <strong>{placedOrder.orderCode}</strong>
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                    <span style={{ color: "var(--ink-muted)" }}>Phone</span>
+                    <span>{placedOrder.phone}</span>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
                     <span style={{ color: "var(--ink-muted)" }}>City</span>
                     <span>{placedOrder.city}</span>
                   </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
                     <span style={{ color: "var(--ink-muted)" }}>Payment</span>
                     <span>Cash on Delivery</span>
+                  </div>
+                  <div
+                    style={{
+                      paddingTop: 8,
+                      borderTop: "1px solid var(--border-hairline)",
+                      marginBottom: 8,
+                      fontSize: 12,
+                      color: "var(--ink-secondary)",
+                    }}
+                  >
+                    {placedOrder.items.map((it, i) => (
+                      <div key={i} style={{ marginBottom: 3 }}>
+                        • {it.colorName} {it.name} ({it.size}) × {it.quantity}
+                      </div>
+                    ))}
                   </div>
                   <div
                     style={{
                       display: "flex",
                       justifyContent: "space-between",
                       paddingTop: 8,
-                      marginTop: 8,
                       borderTop: "1px solid var(--border-hairline)",
                       fontWeight: 700,
                     }}
@@ -2257,13 +2329,30 @@ export function StorefrontClient({
                     className="kp-whatsapp-btn"
                   >
                     <MessageCircle size={17} />
-                    Confirm Faster on WhatsApp
+                    Confirm Order on WhatsApp
                   </a>
                 )}
 
                 <button
+                  type="button"
                   className="kp-btn-secondary"
-                  style={{ marginTop: 12 }}
+                  style={{ marginTop: 10 }}
+                  onClick={() => {
+                    setTrackCode(placedOrder.orderCode);
+                    setTrackPhone(placedOrder.phone.replace(/\D/g, "").slice(-4));
+                    setTrackError(null);
+                    setTrackedOrder(null);
+                    setBagOpen(false);
+                    setTrackOpen(true);
+                  }}
+                >
+                  <Package size={15} />
+                  Track This Order
+                </button>
+
+                <button
+                  className="kp-btn-secondary"
+                  style={{ marginTop: 8 }}
                   onClick={() => setBagOpen(false)}
                 >
                   Continue Browsing

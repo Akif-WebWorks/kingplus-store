@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { z } from "zod";
 import { isAdminAuthenticated } from "@/lib/auth";
-import { createOrder, findOrderByTracking, listOrders } from "@/lib/db";
+import { createOrder, findOrderByTracking, getSettings, listOrders } from "@/lib/db";
 import { normalizePhone } from "@/lib/format";
 import { sendMetaCapiEvent } from "@/lib/meta-capi";
+import { sendOrderNotifications } from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -116,32 +117,36 @@ export async function POST(req: Request) {
       undefined;
     const ua = req.headers.get("user-agent") || undefined;
 
-    // Fire server-side Meta Conversions API Purchase event (non-blocking)
-    const capiResult = await sendMetaCapiEvent({
-      eventName: "Purchase",
-      eventId,
-      eventSourceUrl: d.eventSourceUrl,
-      clientIp: ip,
-      clientUserAgent: ua,
-      fbp: d.fbp,
-      fbc: d.fbc,
-      email: order.email,
-      phone: order.phone,
-      firstName: order.customerName,
-      city: order.city,
-      customData: {
-        currency: "PKR",
-        value: order.totalPkr,
-        contentIds: order.items.map((it) => it.productId),
-        contentName: order.items.map((it) => `${it.name} ${it.colorName}`).join(", "),
-        contentType: "product",
-        numItems: order.items.reduce((acc, it) => acc + it.quantity, 0),
-        orderId: order.orderCode,
-      },
-    });
+    // Fire server-side Meta Conversions API + Email/WhatsApp notifications in parallel (non-blocking)
+    const settings = await getSettings();
+    const [capiResult, notifications] = await Promise.all([
+      sendMetaCapiEvent({
+        eventName: "Purchase",
+        eventId,
+        eventSourceUrl: d.eventSourceUrl,
+        clientIp: ip,
+        clientUserAgent: ua,
+        fbp: d.fbp,
+        fbc: d.fbc,
+        email: order.email,
+        phone: order.phone,
+        firstName: order.customerName,
+        city: order.city,
+        customData: {
+          currency: "PKR",
+          value: order.totalPkr,
+          contentIds: order.items.map((it) => it.productId),
+          contentName: order.items.map((it) => `${it.name} ${it.colorName}`).join(", "),
+          contentType: "product",
+          numItems: order.items.reduce((acc, it) => acc + it.quantity, 0),
+          orderId: order.orderCode,
+        },
+      }),
+      sendOrderNotifications(order, settings),
+    ]);
 
     return NextResponse.json(
-      { order, metaEventId: eventId, capiSent: capiResult.sent },
+      { order, metaEventId: eventId, capiSent: capiResult.sent, notifications },
       { status: 201 }
     );
   } catch (err) {

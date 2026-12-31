@@ -6,6 +6,7 @@ import {
   Download,
   ExternalLink,
   LogOut,
+  MessageCircle,
   Plus,
   RefreshCw,
   Save,
@@ -20,7 +21,7 @@ import {
   type Product,
   type StoreSettings,
 } from "@/lib/types";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, formatWhatsAppNumber } from "@/lib/format";
 
 const ORDER_STATUSES: OrderStatus[] = [
   "pending",
@@ -576,6 +577,70 @@ export function AdminClient() {
                               })
                             }
                           />
+                          {formatWhatsAppNumber(order.phone) && (
+                            <a
+                              href={`https://wa.me/${formatWhatsAppNumber(
+                                order.phone
+                              )}?text=${encodeURIComponent(
+                                order.trackingCode
+                                  ? [
+                                      `Assalam-o-Alaikum ${
+                                        order.customerName.trim().split(/\s+/)[0] ||
+                                        "Customer"
+                                      }! 📦`,
+                                      `Your *KingPlus* order *${order.orderCode}* has been dispatched!`,
+                                      order.courierName
+                                        ? `Courier: *${order.courierName}*`
+                                        : "",
+                                      `Tracking #: *${order.trackingCode}*`,
+                                      `Total COD: *${formatPrice(order.totalPkr)}*`,
+                                      `Thank you for shopping with KingPlus!`,
+                                    ]
+                                      .filter(Boolean)
+                                      .join("\n")
+                                  : [
+                                      `Assalam-o-Alaikum ${
+                                        order.customerName.trim().split(/\s+/)[0] ||
+                                        "Customer"
+                                      }! 🎉`,
+                                      `Thank you for ordering from *KingPlus*!`,
+                                      ``,
+                                      `*Order Code:* ${order.orderCode}`,
+                                      ...order.items.map(
+                                        (it) =>
+                                          `• ${it.colorName} ${it.name} (${it.size}) × ${it.quantity}`
+                                      ),
+                                      `*Total Payable (COD):* ${formatPrice(
+                                        order.totalPkr
+                                      )}`,
+                                      `*Address:* ${order.address}, ${order.city}`,
+                                      ``,
+                                      `Please reply *YES* to confirm your order for fast dispatch all over Pakistan.`,
+                                      `— Team KingPlus`,
+                                    ].join("\n")
+                              )}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                gap: 5,
+                                padding: "6px 10px",
+                                borderRadius: 8,
+                                background: "#1d6f42",
+                                color: "#ffffff",
+                                fontSize: 11.5,
+                                fontWeight: 600,
+                                textDecoration: "none",
+                              }}
+                            >
+                              <MessageCircle size={13} />
+                              {order.trackingCode
+                                ? "Send Tracking WA"
+                                : "WhatsApp Confirm"}
+                            </a>
+                          )}
                         </div>
                       </td>
                     </tr>
