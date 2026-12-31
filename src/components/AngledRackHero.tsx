@@ -325,14 +325,23 @@ export function AngledRackHero({
                       src={withV2(product.frontImage)}
                       alt={`${product.name} in ${product.colorName} front view`}
                       className={`kp-ar-img is-front-img ${showBack ? "is-hidden" : ""}`}
+                      width={540}
+                      height={801}
+                      loading="eager"
+                      decoding={isFront ? "sync" : "async"}
+                      fetchPriority={isFront ? "high" : "low"}
                       draggable={false}
                     />
-                    {isFront && backSrc && (
+                    {isFront && backSrc && isBackHover && (
                       /* eslint-disable-next-line @next/next/no-img-element */
                       <img
                         src={backSrc}
                         alt={`${product.name} in ${product.colorName} back view`}
                         className={`kp-ar-img is-back-img ${showBack ? "is-shown" : ""}`}
+                        width={540}
+                        height={801}
+                        loading="eager"
+                        decoding="async"
                         draggable={false}
                       />
                     )}

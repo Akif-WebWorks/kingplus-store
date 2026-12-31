@@ -66,9 +66,12 @@ export function InfoPageShell({
         <Link href="/" className="kp-brand-btn" aria-label={brandName}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/images/kingplus-logo.png?v=7"
+            src="/images/kingplus-logo.webp?v=10"
             alt={`${brandName} — ${tagline}`}
             className="kp-brand-logo"
+            width={63}
+            height={62}
+            decoding="async"
           />
         </Link>
 

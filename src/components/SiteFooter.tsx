@@ -37,9 +37,13 @@ export function SiteFooter({
           <Link href="/" className="kp-bf-logo-link" aria-label={brandName}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/images/kingplus-logo.png?v=7"
+              src="/images/kingplus-logo.webp?v=10"
               alt={`${brandName} — ${tagline}`}
               className="kp-bf-logo"
+              width={57}
+              height={56}
+              loading="lazy"
+              decoding="async"
             />
           </Link>
           <p className="kp-bf-desc">

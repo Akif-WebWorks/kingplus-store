@@ -680,8 +680,16 @@ export function StorefrontClient({
 
   function withV2(src: string): string {
     if (!src) return src;
-    if (src.startsWith("/images/") && !src.includes("?v=")) {
-      return `${src}?v=9`;
+    if (src.startsWith("/images/")) {
+      const clean = src.split("?")[0];
+      if (
+        (clean.endsWith(".png") || clean.endsWith(".jpg") || clean.endsWith(".jpeg")) &&
+        !clean.includes("placket") &&
+        !clean.includes("hero-model-")
+      ) {
+        return `${clean.replace(/\.(png|jpe?g)$/i, ".webp")}?v=10`;
+      }
+      if (!src.includes("?v=")) return `${src}?v=10`;
     }
     return src;
   }
@@ -853,6 +861,9 @@ export function StorefrontClient({
               src={withV2("/images/kingplus-logo.png")}
               alt={`${settings.brandName} — ${settings.tagline}`}
               className="kp-brand-logo"
+              width={63}
+              height={62}
+              decoding="async"
             />
           </Link>
         ) : (
@@ -870,6 +881,9 @@ export function StorefrontClient({
               src={withV2("/images/kingplus-logo.png")}
               alt={`${settings.brandName} — ${settings.tagline}`}
               className="kp-brand-logo"
+              width={63}
+              height={62}
+              decoding="async"
             />
           </button>
         )}
@@ -1097,7 +1111,7 @@ export function StorefrontClient({
                       </div>
                     )}
                     <div className="kp-col-grid">
-                      {group.items.map((product) => {
+                      {group.items.map((product, pIdx) => {
                         const globalIdx = products.findIndex(
                           (p) => p.id === product.id
                         );
@@ -1105,6 +1119,7 @@ export function StorefrontClient({
                         const hasBack = Boolean(
                           backUrl && !missingBackIds[product.id]
                         );
+                        const isAboveFold = pIdx < 3;
                         return (
                           <button
                             key={product.id}
@@ -1121,6 +1136,11 @@ export function StorefrontClient({
                                 src={withV2(product.frontImage)}
                                 alt={`${product.name} in ${product.colorName} front view`}
                                 className="kp-col-img is-front"
+                                width={540}
+                                height={801}
+                                loading={isAboveFold ? "eager" : "lazy"}
+                                decoding="async"
+                                fetchPriority={isAboveFold ? "high" : "low"}
                               />
                               {hasBack && backUrl && (
                                 /* eslint-disable-next-line @next/next/no-img-element */
@@ -1128,6 +1148,10 @@ export function StorefrontClient({
                                   src={backUrl}
                                   alt={`${product.name} in ${product.colorName} back view`}
                                   className="kp-col-img is-back"
+                                  width={540}
+                                  height={801}
+                                  loading="lazy"
+                                  decoding="async"
                                   onError={() =>
                                     setMissingBackIds((prev) => ({
                                       ...prev,
@@ -1264,6 +1288,10 @@ export function StorefrontClient({
                                   src={withV2(product.frontImage)}
                                   alt={`${product.name} in ${product.colorName} front view`}
                                   className="kp-hanger-img is-front"
+                                  width={540}
+                                  height={801}
+                                  loading="lazy"
+                                  decoding="async"
                                 />
                                 {hasBack && backUrl && (
                                   <>
@@ -1272,6 +1300,10 @@ export function StorefrontClient({
                                       src={backUrl}
                                       alt={`${product.name} in ${product.colorName} back view`}
                                       className="kp-hanger-img is-back"
+                                      width={540}
+                                      height={801}
+                                      loading="lazy"
+                                      decoding="async"
                                       onError={() =>
                                         setMissingBackIds((prev) => ({
                                           ...prev,
@@ -1949,6 +1981,10 @@ export function StorefrontClient({
           <img
             src={withV2("/images/editorial-irish.jpg")}
             alt="KingPlus Irish Fabric Band-Collar Shirts lineup on hangers"
+            width={960}
+            height={600}
+            loading="lazy"
+            decoding="async"
           />
         </div>
         <div className="kp-editorial-copy">
