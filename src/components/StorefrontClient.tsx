@@ -35,6 +35,7 @@ import {
 import { formatPrice, formatWhatsAppNumber } from "@/lib/format";
 import { generateEventId, getMetaCookies, trackPixelEvent } from "@/lib/pixel";
 import { ConfettiBurst } from "@/components/ConfettiBurst";
+import { TryLookHero, type TryLookItem } from "@/components/TryLookHero";
 
 interface StorefrontClientProps {
   initialProducts: Product[];
@@ -54,7 +55,6 @@ export function StorefrontClient({
   const [selectedSize, setSelectedSize] = useState<GarmentSize>("M");
   const [productQty, setProductQty] = useState<number>(1);
   const [selectedGalleryIdx, setSelectedGalleryIdx] = useState<number>(0);
-  const [heroModelIdx, setHeroModelIdx] = useState<number>(0);
   const [missingBackIds, setMissingBackIds] = useState<Record<string, boolean>>({});
   const [confettiKey, setConfettiKey] = useState<number>(0);
   const [confettiOriginY, setConfettiOriginY] = useState<number>(0.42);
@@ -694,22 +694,56 @@ export function StorefrontClient({
     .map((item, idx) => ({ ...item, idx }))
     .filter((item) => item.idx !== safeGalleryIdx);
 
-  const heroModels = products
-    .filter((p) => isIrishProduct(p))
-    .map((p) => ({ product: p, modelSrc: getModelImage(p) }))
-    .filter((x): x is { product: Product; modelSrc: string } => Boolean(x.modelSrc));
-  const safeHeroIdx = heroModels.length
-    ? ((heroModelIdx % heroModels.length) + heroModels.length) % heroModels.length
-    : 0;
-  const heroPrev =
-    heroModels.length > 1
-      ? heroModels[(safeHeroIdx - 1 + heroModels.length) % heroModels.length]
-      : null;
-  const heroCenter = heroModels[safeHeroIdx] ?? null;
-  const heroNext =
-    heroModels.length > 1
-      ? heroModels[(safeHeroIdx + 1) % heroModels.length]
-      : null;
+  const tryLookItems: TryLookItem[] = useMemo(() => {
+    const specs: {
+      num: string;
+      id: string;
+      fallbackLabel: string;
+      collectionTag: string;
+      imageSrc: string;
+      alt: string;
+    }[] = [
+      {
+        num: "01",
+        id: "kp-henley-rust",
+        fallbackLabel: "Thermal Henley · Rust",
+        collectionTag: "Thermal Collection",
+        imageSrc: withV2("/images/products/hero-model-thermal.png"),
+        alt: "KingPlus Thermal Fabric Henley in Rust",
+      },
+      {
+        num: "02",
+        id: "kp-irish-teal",
+        fallbackLabel: "Irish Fabric Shirt · Dusty Teal",
+        collectionTag: "Irish Fabric",
+        imageSrc: withV2("/images/products/hero-model-irish.png"),
+        alt: "KingPlus Irish Fabric Shirt in Dusty Teal",
+      },
+      {
+        num: "03",
+        id: "kp-irish-black",
+        fallbackLabel: "Irish Collar-Neck · Jet Black",
+        collectionTag: "Collar-Neck Edit",
+        imageSrc: withV2("/images/products/hero-model-collar.png"),
+        alt: "KingPlus Irish Band-Collar Shirt in Jet Black",
+      },
+    ];
+    return specs
+      .map((s) => {
+        const prod = products.find((p) => p.id === s.id);
+        if (!prod) return null;
+        return {
+          num: s.num,
+          productId: prod.id,
+          label: `${prod.name} · ${prod.colorName}`,
+          collectionTag: s.collectionTag,
+          priceText: formatPrice(prod.pricePkr, settings.currency),
+          imageSrc: s.imageSrc,
+          alt: s.alt,
+        };
+      })
+      .filter((x): x is TryLookItem => Boolean(x));
+  }, [products, settings.currency]);
 
   return (
     <div className="kp-shell">
@@ -799,246 +833,90 @@ export function StorefrontClient({
 
       {/* Main 3D Studio Rack Stage */}
       <main className="kp-stage">
-        <div className="kp-stage-eyebrow">
-          <div className="kp-stage-eyebrow-label">
-            {viewMode === "rack"
-              ? "Delivery All Over Pakistan · Cash on Delivery"
-              : `${String(focusLocalIndex + 1).padStart(2, "0")} / ${String(
-                  focusProducts.length
-                ).padStart(2, "0")} · ${activeProduct.collectionName}`}
-          </div>
-          <h1 className="kp-stage-heading">
-            {viewMode === "rack"
-              ? "Collar-Neck Shirts & Thermal Henleys"
-              : `${activeProduct.colorName} ${activeProduct.name}`}
-          </h1>
+        {viewMode === "focus" && (
+          <div className="kp-stage-eyebrow">
+            <div className="kp-stage-eyebrow-label">
+              {`${String(focusLocalIndex + 1).padStart(2, "0")} / ${String(
+                focusProducts.length
+              ).padStart(2, "0")} · ${activeProduct.collectionName}`}
+            </div>
+            <h1 className="kp-stage-heading">
+              {`${activeProduct.colorName} ${activeProduct.name}`}
+            </h1>
 
-          <div className="kp-mode-toggle" role="tablist" aria-label="View Mode">
-            <button
-              id="mode-rack-btn"
-              role="tab"
-              aria-selected={viewMode === "rack"}
-              className={`kp-mode-pill ${viewMode === "rack" ? "is-active" : ""}`}
-              onClick={() => setViewMode("rack")}
-            >
-              Rack View
-            </button>
-            <button
-              id="mode-focus-btn"
-              role="tab"
-              aria-selected={viewMode === "focus"}
-              className={`kp-mode-pill ${viewMode === "focus" ? "is-active" : ""}`}
-              onClick={() => setViewMode("focus")}
-            >
-              3D Studio View
-            </button>
-          </div>
-
-          {viewMode === "focus" && collectionGroups.length > 1 && (
-            <div className="kp-cat-switch-row">
+            <div className="kp-mode-toggle" role="tablist" aria-label="View Mode">
               <button
-                type="button"
-                className="kp-cat-chip"
-                onClick={() => switchCategoryInFocus(!activeIsIrish)}
+                id="mode-rack-btn"
+                role="tab"
+                aria-selected={false}
+                className="kp-mode-pill"
+                onClick={() => setViewMode("rack")}
               >
-                {activeIsIrish
-                  ? "View Thermal Henley Rack →"
-                  : "← View Irish Fabric Shirts"}
+                Rack View
+              </button>
+              <button
+                id="mode-focus-btn"
+                role="tab"
+                aria-selected={true}
+                className="kp-mode-pill is-active"
+                onClick={() => setViewMode("focus")}
+              >
+                3D Studio View
               </button>
             </div>
-          )}
-        </div>
 
-        {/* MODE 1: Top Runway Model Hero + Stacked Interactive Clothes Racks */}
+            {collectionGroups.length > 1 && (
+              <div className="kp-cat-switch-row">
+                <button
+                  type="button"
+                  className="kp-cat-chip"
+                  onClick={() => switchCategoryInFocus(!activeIsIrish)}
+                >
+                  {activeIsIrish
+                    ? "View Thermal Henley Rack →"
+                    : "← View Irish Fabric Shirts"}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* MODE 1: Try the Look Left-Side 3D Perspective Runway Hero + Stacked Racks */}
         {viewMode === "rack" ? (
           <div>
-            {/* Top Collar-Neck Irish Shirt Model Runway Hero (Velvet-inspired 3-up arc) */}
-            {heroCenter && (
-              <section
-                className="kp-hero-runway"
-                aria-label="Irish Collar-Neck Shirt Model Lookbook"
-              >
-                <div className="kp-hero-runway-head">
-                  <div className="kp-stage-eyebrow-label">
-                    Lookbook · Band Collar · No Front Pocket
-                  </div>
-                  <div className="kp-hero-runway-sub">
-                    Tap pin <strong>1</strong> or any look to inspect all 4 studio angles.
-                  </div>
-                </div>
+            <TryLookHero
+              items={tryLookItems}
+              onSelectProduct={(productId) => {
+                const gi = products.findIndex((p) => p.id === productId);
+                if (gi >= 0) openFocusForIndex(gi);
+              }}
+            />
 
-                <div className="kp-runway-stage">
-                  <button
-                    id="hero-model-prev"
-                    type="button"
-                    className="kp-circle-arrow is-left"
-                    onClick={() =>
-                      setHeroModelIdx(
-                        (i) => (i - 1 + heroModels.length) % heroModels.length
-                      )
-                    }
-                    aria-label="Previous collar-neck model look"
-                  >
-                    <ChevronLeft size={20} strokeWidth={1.6} />
-                  </button>
-
-                  {heroPrev && (
-                    <button
-                      type="button"
-                      className="kp-runway-slide is-side"
-                      onClick={() =>
-                        setHeroModelIdx(
-                          (i) => (i - 1 + heroModels.length) % heroModels.length
-                        )
-                      }
-                      aria-label={`View ${heroPrev.product.colorName} on model`}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={heroPrev.modelSrc}
-                        alt={`${heroPrev.product.colorName} Irish collar-neck shirt on model`}
-                        className="kp-runway-img"
-                      />
-                    </button>
-                  )}
-
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    className="kp-runway-slide is-center"
-                    onClick={() => {
-                      const gi = products.findIndex(
-                        (p) => p.id === heroCenter.product.id
-                      );
-                      if (gi >= 0) openFocusForIndex(gi);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        const gi = products.findIndex(
-                          (p) => p.id === heroCenter.product.id
-                        );
-                        if (gi >= 0) openFocusForIndex(gi);
-                      }
-                    }}
-                    aria-label={`Shop ${heroCenter.product.colorName} Irish Collar-Neck Shirt`}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={heroCenter.modelSrc}
-                      alt={`${heroCenter.product.colorName} Irish collar-neck shirt modeled`}
-                      className="kp-runway-img"
-                    />
-                    <span className="kp-runway-badge">
-                      Collar-Neck · {heroCenter.product.colorName}
-                    </span>
-                    <button
-                      id="hero-hotspot-pin"
-                      type="button"
-                      className="kp-runway-pin"
-                      aria-label={`Quick shop ${heroCenter.product.colorName} shirt`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        const gi = products.findIndex(
-                          (p) => p.id === heroCenter.product.id
-                        );
-                        if (gi >= 0) openFocusForIndex(gi);
-                      }}
-                    >
-                      1
-                    </button>
-                  </div>
-
-                  {heroNext && (
-                    <button
-                      type="button"
-                      className="kp-runway-slide is-side"
-                      onClick={() =>
-                        setHeroModelIdx((i) => (i + 1) % heroModels.length)
-                      }
-                      aria-label={`View ${heroNext.product.colorName} on model`}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={heroNext.modelSrc}
-                        alt={`${heroNext.product.colorName} Irish collar-neck shirt on model`}
-                        className="kp-runway-img"
-                      />
-                    </button>
-                  )}
-
-                  <button
-                    id="hero-model-next"
-                    type="button"
-                    className="kp-circle-arrow is-right"
-                    onClick={() =>
-                      setHeroModelIdx((i) => (i + 1) % heroModels.length)
-                    }
-                    aria-label="Next collar-neck model look"
-                  >
-                    <ChevronRight size={20} strokeWidth={1.6} />
-                  </button>
-                </div>
-
-                <div className="kp-runway-caption">
-                  <div className="kp-runway-progress" aria-hidden="true">
-                    <div
-                      className="kp-runway-progress-fill"
-                      style={{
-                        width: `${100 / Math.max(1, heroModels.length)}%`,
-                        transform: `translateX(${safeHeroIdx * 100}%)`,
-                      }}
-                    />
-                  </div>
-                  <div className="kp-runway-color-title">
-                    {heroCenter.product.colorName} Irish Shirt
-                  </div>
-                  <div className="kp-runway-meta-row">
-                    <span>
-                      {formatPrice(heroCenter.product.pricePkr, settings.currency)}
-                    </span>
-                    <span>·</span>
-                    <span>Mandarin Band Collar</span>
-                    <span>·</span>
-                    <span>No Front Pocket</span>
-                  </div>
-                  <div
-                    className="kp-runway-swatches"
-                    role="group"
-                    aria-label="Select model colorway"
-                  >
-                    {heroModels.map((item, idx) => (
-                      <button
-                        key={item.product.id}
-                        type="button"
-                        className={`kp-runway-swatch ${
-                          idx === safeHeroIdx ? "is-active" : ""
-                        }`}
-                        title={item.product.colorName}
-                        aria-label={`Show ${item.product.colorName} on model`}
-                        onClick={() => setHeroModelIdx(idx)}
-                      >
-                        <span style={{ backgroundColor: item.product.colorHex }} />
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    id="hero-shop-look-btn"
-                    type="button"
-                    className="kp-btn-compact"
-                    onClick={() => {
-                      const gi = products.findIndex(
-                        (p) => p.id === heroCenter.product.id
-                      );
-                      if (gi >= 0) openFocusForIndex(gi);
-                    }}
-                  >
-                    <span>Shop this look</span>
-                    <ArrowRight size={15} />
-                  </button>
-                </div>
-              </section>
-            )}
+            <div className="kp-stage-eyebrow" style={{ paddingTop: 26, paddingBottom: 8 }}>
+              <div className="kp-stage-eyebrow-label">
+                Delivery All Over Pakistan · Cash on Delivery
+              </div>
+              <div className="kp-mode-toggle" role="tablist" aria-label="View Mode">
+                <button
+                  id="mode-rack-btn"
+                  role="tab"
+                  aria-selected={true}
+                  className="kp-mode-pill is-active"
+                  onClick={() => setViewMode("rack")}
+                >
+                  Rack View
+                </button>
+                <button
+                  id="mode-focus-btn"
+                  role="tab"
+                  aria-selected={false}
+                  className="kp-mode-pill"
+                  onClick={() => setViewMode("focus")}
+                >
+                  3D Studio View
+                </button>
+              </div>
+            </div>
 
             {collectionGroups.map((group) => {
               const localActiveIdx = Math.min(
