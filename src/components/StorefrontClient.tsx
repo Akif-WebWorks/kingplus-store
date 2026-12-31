@@ -669,9 +669,7 @@ export function StorefrontClient({
   const activeGallery = getGalleryImages(activeProduct);
   const safeGalleryIdx = Math.min(selectedGalleryIdx, activeGallery.length - 1);
   const primaryGalleryItem = activeGallery[safeGalleryIdx] ?? activeGallery[0];
-  const secondaryGalleryItems = activeGallery
-    .map((item, idx) => ({ ...item, idx }))
-    .filter((item) => item.idx !== safeGalleryIdx);
+  const allGalleryThumbs = activeGallery.map((item, idx) => ({ ...item, idx }));
 
   const tryLookItems: TryLookItem[] = useMemo(() => {
     const specs: {
@@ -1169,41 +1167,51 @@ export function StorefrontClient({
                   </div>
                 </div>
 
-                {/* Clickable Gallery Thumbnails (together with Primary = all studio views) */}
+                {/* Fixed Gallery Angle Options (Front / Back / Side + Model when available) */}
                 <div
                   className={`kp-gallery-thumbs ${
-                    secondaryGalleryItems.length === 2
+                    allGalleryThumbs.length === 4
+                      ? "is-four"
+                      : allGalleryThumbs.length === 2
                       ? "is-two"
-                      : secondaryGalleryItems.length === 1
+                      : allGalleryThumbs.length === 1
                       ? "is-one"
                       : ""
                   }`}
                   role="group"
                   aria-label="Product gallery views"
                 >
-                  {secondaryGalleryItems.map((item) => (
-                    <button
-                      key={`${activeProduct.id}-gal-${item.label}`}
-                      type="button"
-                      className={`kp-gallery-thumb ${
-                        item.kind === "photo" ? "is-photo" : ""
-                      }`}
-                      onClick={() => {
-                        setSelectedGalleryIdx(item.idx);
-                        setIsFlipped(false);
-                        setDragTiltX(0);
-                        setDragTiltY(0);
-                      }}
-                      aria-label={`View ${item.label} angle`}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={item.src}
-                        alt={`${activeProduct.colorName} ${item.label} view`}
-                      />
-                      <span className="kp-gallery-thumb-label">{item.label}</span>
-                    </button>
-                  ))}
+                  {allGalleryThumbs.map((item) => {
+                    const isThumbActive = isFlipped
+                      ? primaryGalleryItem.label === "Back"
+                        ? item.label === "Front"
+                        : item.label === "Back"
+                      : item.idx === safeGalleryIdx;
+                    return (
+                      <button
+                        key={`${activeProduct.id}-gal-${item.label}`}
+                        type="button"
+                        aria-pressed={isThumbActive}
+                        className={`kp-gallery-thumb ${
+                          item.kind === "photo" ? "is-photo" : ""
+                        } ${isThumbActive ? "is-active" : ""}`}
+                        onClick={() => {
+                          setSelectedGalleryIdx(item.idx);
+                          setIsFlipped(false);
+                          setDragTiltX(0);
+                          setDragTiltY(0);
+                        }}
+                        aria-label={`View ${item.label} angle`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.src}
+                          alt={`${activeProduct.colorName} ${item.label} view`}
+                        />
+                        <span className="kp-gallery-thumb-label">{item.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <button
