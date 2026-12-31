@@ -2486,3 +2486,310 @@ img {
   }
 }
 
+/* =====================================================================
+   Theme Toggle Button, Bordered Size Chart & Red Color Disclaimer
+   ===================================================================== */
+
+.kp-theme-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.28s ease, color 0.28s ease, border-color 0.28s ease,
+    transform 0.3s var(--ease-spring);
+}
+
+.kp-theme-btn:hover {
+  background: var(--ink-primary);
+  color: var(--ink-inverse);
+  transform: rotate(16deg) scale(1.06);
+}
+
+/* Exact Red Color Disclaimer Note on Single Product Page */
+.kp-color-disclaimer {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 500;
+  color: #dc2626;
+}
+
+/* Editorial Bordered Size Chart Grid (matches KingPlus reference layout) */
+.kp-size-chart-wrap {
+  margin-top: 16px;
+}
+
+.kp-size-chart {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--bg-card);
+  border: 1.25px solid var(--border-strong);
+  table-layout: fixed;
+}
+
+.kp-size-chart th,
+.kp-size-chart td {
+  border: 1px solid var(--border-strong);
+  padding: 15px 10px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-primary);
+}
+
+.kp-size-chart th:first-child,
+.kp-size-chart td:first-child {
+  width: 38%;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+
+.kp-size-chart thead th {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-size: 12.5px;
+  background: rgba(23, 22, 20, 0.03);
+}
+
+.kp-size-chart tbody td {
+  font-weight: 600;
+}
+
+.kp-size-chart-footer {
+  margin-top: 16px;
+  text-align: center;
+}
+
+.kp-size-chart-url {
+  display: block;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: var(--ink-primary);
+}
+
+.kp-size-chart-made {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+}
+
+@media (max-width: 600px) {
+  .kp-size-chart th,
+  .kp-size-chart td {
+    padding: 12px 6px;
+    font-size: 12px;
+  }
+  .kp-size-chart th:first-child,
+  .kp-size-chart td:first-child {
+    width: 40%;
+    font-size: 10.5px;
+  }
+}
+
+/* =====================================================================
+   Studio Dark Mode ([data-theme="dark"]) — Warm Obsidian Editorial
+   ===================================================================== */
+
+body,
+.kp-shell,
+.kp-header,
+.kp-detail-panel,
+.kp-modal,
+.kp-drawer,
+.kp-footer {
+  transition: background-color 0.35s ease, color 0.35s ease, border-color 0.35s ease;
+}
+
+[data-theme="dark"] {
+  --bg-studio: #11100e;
+  --bg-highlight: #1e1c18;
+  --bg-shadow-edge: #0a0908;
+  --bg-card: #181613;
+  --bg-elevated: rgba(28, 25, 21, 0.88);
+
+  --ink-primary: #f4f1ea;
+  --ink-secondary: #b9b2a7;
+  --ink-muted: #8b8479;
+  --ink-inverse: #141311;
+
+  --border-hairline: rgba(244, 241, 234, 0.12);
+  --border-strong: rgba(244, 241, 234, 0.24);
+
+  --rail-wood: #6b5847;
+  --rail-wood-light: #967e67;
+  --rail-dark: #2f2822;
+
+  --accent-dark: #f4f1ea;
+  --accent-hover: #dfd8ca;
+  --accent-sage-dot: #c3dc82;
+
+  --shadow-soft: 0 14px 36px -14px rgba(0, 0, 0, 0.56);
+  --shadow-drawer: -16px 0 56px -12px rgba(0, 0, 0, 0.72);
+  --shadow-garment-focus: 0 42px 72px -28px rgba(0, 0, 0, 0.78),
+    0 14px 28px -14px rgba(0, 0, 0, 0.52);
+  color-scheme: dark;
+}
+
+[data-theme="dark"] .kp-header {
+  background: rgba(17, 16, 14, 0.9);
+  border-bottom-color: rgba(244, 241, 234, 0.09);
+}
+
+/* Invert black-ink KingPlus logo crest to warm crisp ivory on dark backgrounds */
+[data-theme="dark"] .kp-brand-logo,
+[data-theme="dark"] .kp-woven-crest,
+[data-theme="dark"] .kp-footer-logo {
+  filter: brightness(0) invert(0.95);
+}
+
+[data-theme="dark"] .kp-mode-toggle,
+[data-theme="dark"] .kp-cat-chip,
+[data-theme="dark"] .kp-circle-arrow,
+[data-theme="dark"] .kp-color-rail,
+[data-theme="dark"] .kp-detail-panel,
+[data-theme="dark"] .kp-turn-hint,
+[data-theme="dark"] .kp-gallery-thumb,
+[data-theme="dark"] .kp-spec-item {
+  background: rgba(28, 25, 21, 0.84);
+  border-color: rgba(244, 241, 234, 0.16);
+}
+
+[data-theme="dark"] .kp-gallery-thumb:hover,
+[data-theme="dark"] .kp-cat-chip:hover {
+  border-color: var(--ink-primary);
+}
+
+[data-theme="dark"] .kp-runway-badge {
+  background: rgba(20, 18, 15, 0.82);
+  border-color: rgba(244, 241, 234, 0.2);
+  color: #f4f1ea;
+}
+
+[data-theme="dark"] .kp-runway-pin {
+  background: rgba(244, 241, 234, 0.94);
+  color: #141311;
+  border-color: #141311;
+}
+
+[data-theme="dark"] .kp-runway-pin:hover {
+  background: #141311;
+  color: #f4f1ea;
+  border-color: #f4f1ea;
+}
+
+[data-theme="dark"] .kp-runway-progress {
+  background: rgba(244, 241, 234, 0.18);
+}
+
+[data-theme="dark"] .kp-rack-section,
+[data-theme="dark"] .kp-rack-section + .kp-rack-section {
+  border-top-color: rgba(244, 241, 234, 0.08);
+}
+
+[data-theme="dark"] .kp-rack-floor-shadow {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.52) 0%,
+    rgba(0, 0, 0, 0) 72%
+  );
+}
+
+/* Keep hanging garments luminous on dark studio backdrop */
+[data-theme="dark"] .kp-hanger-img,
+[data-theme="dark"] .kp-3d-front-img:not(.is-photo) {
+  filter: drop-shadow(0 28px 34px rgba(0, 0, 0, 0.62));
+}
+
+/* Keep beige paper hangtag crisp & readable on dark mode */
+[data-theme="dark"] .kp-hangtag-brand {
+  color: #6e675d;
+}
+
+[data-theme="dark"] .kp-hangtag-price {
+  color: #171614;
+}
+
+[data-theme="dark"] .kp-hover-view-pill,
+[data-theme="dark"] .kp-gallery-thumb-label,
+[data-theme="dark"] .kp-macro-label {
+  background: rgba(244, 241, 234, 0.92);
+  color: #141311;
+}
+
+[data-theme="dark"] .kp-rack-dot {
+  background: rgba(244, 241, 234, 0.28);
+}
+
+[data-theme="dark"] .kp-swatch-micro,
+[data-theme="dark"] .kp-color-rail-dot span,
+[data-theme="dark"] .kp-runway-swatch span {
+  border-color: rgba(244, 241, 234, 0.3);
+}
+
+[data-theme="dark"] .kp-ticker {
+  background: #090807;
+  color: #f4f1ea;
+  border-top-color: rgba(244, 241, 234, 0.1);
+}
+
+[data-theme="dark"] .kp-footer {
+  background: rgba(14, 13, 11, 0.92);
+}
+
+[data-theme="dark"] .kp-drawer-footer {
+  background: #13120f;
+}
+
+[data-theme="dark"] .kp-overlay {
+  background: rgba(0, 0, 0, 0.66);
+}
+
+[data-theme="dark"] .kp-input,
+[data-theme="dark"] .kp-select,
+[data-theme="dark"] .kp-textarea {
+  background: #11100e;
+  color: #f4f1ea;
+  border-color: rgba(244, 241, 234, 0.2);
+}
+
+[data-theme="dark"] .kp-input:focus,
+[data-theme="dark"] .kp-select:focus,
+[data-theme="dark"] .kp-textarea:focus {
+  border-color: #f4f1ea;
+  box-shadow: 0 0 0 3px rgba(244, 241, 234, 0.14);
+}
+
+[data-theme="dark"] .kp-qty-picker button:hover:not(:disabled),
+[data-theme="dark"] .kp-icon-btn:hover,
+[data-theme="dark"] .kp-btn-secondary:hover {
+  background: rgba(244, 241, 234, 0.1);
+}
+
+[data-theme="dark"] .kp-woven-tag {
+  border-color: rgba(244, 241, 234, 0.24);
+}
+
+[data-theme="dark"] .kp-size-chart thead th {
+  background: rgba(244, 241, 234, 0.06);
+}
+
+[data-theme="dark"] .kp-color-disclaimer {
+  color: #f87171;
+}
+
+[data-theme="dark"] .kp-error-box {
+  background: rgba(153, 27, 27, 0.28);
+  color: #fecaca;
+}

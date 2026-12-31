@@ -21,7 +21,7 @@ const jakarta = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "KingPlus — Irish Fabric Shirts & Thermal Henleys",
   description:
-    "Explore KingPlus Irish Fabric Band-Collar Shirts and Thermal Fabric Henleys on our interactive studio rack. Sale prices in Rs., Cash on Delivery all over Pakistan & 7-day easy exchange.",
+    "Explore KingPlus Irish Fabric Band-Collar Shirts and Thermal Fabric Henleys on our interactive studio rack. Cash on Delivery all over Pakistan & 7-day easy exchange.",
 };
 
 export const dynamic = "force-dynamic";
@@ -40,7 +40,18 @@ export default async function RootLayout({
   }
 
   return (
-    <html lang="en" className={`${cormorant.variable} ${jakarta.variable}`}>
+    <html
+      lang="en"
+      className={`${cormorant.variable} ${jakarta.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('kingplus_theme_v1');if(t==='dark'){document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body>
         <MetaPixel pixelId={pixelId} />
         {children}

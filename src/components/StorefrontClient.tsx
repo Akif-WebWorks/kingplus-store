@@ -8,12 +8,14 @@ import {
   ChevronRight,
   MessageCircle,
   Minus,
+  Moon,
   Package,
   Plus,
   Rotate3d,
   Ruler,
   ShieldCheck,
   ShoppingBag,
+  Sun,
   Trash2,
   Truck,
   X,
@@ -21,6 +23,7 @@ import {
 import {
   GARMENT_SIZES,
   ORDER_STATUS_LABELS,
+  SIZE_CHART_METRICS,
   SIZE_GUIDE_ROWS,
   type CartItem,
   type GarmentSize,
@@ -39,6 +42,7 @@ interface StorefrontClientProps {
 }
 
 const CART_STORAGE_KEY = "kingplus_cart_v1";
+const THEME_STORAGE_KEY = "kingplus_theme_v1";
 
 export function StorefrontClient({
   initialProducts,
@@ -54,6 +58,7 @@ export function StorefrontClient({
   const [missingBackIds, setMissingBackIds] = useState<Record<string, boolean>>({});
   const [confettiKey, setConfettiKey] = useState<number>(0);
   const [confettiOriginY, setConfettiOriginY] = useState<number>(0.42);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
 
   // 3D drag/flip state for Focus Showcase
   const [isFlipped, setIsFlipped] = useState<boolean>(false);
@@ -100,7 +105,7 @@ export function StorefrontClient({
     items: { name: string; colorName: string; size: string; quantity: number }[];
   } | null>(null);
 
-  // Load saved cart on client
+  // Load saved cart and theme on client
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(CART_STORAGE_KEY);
@@ -108,10 +113,33 @@ export function StorefrontClient({
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) setCart(parsed);
       }
+      const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+      if (savedTheme === "dark") {
+        setTheme("dark");
+        document.documentElement.setAttribute("data-theme", "dark");
+      } else {
+        setTheme("light");
+        document.documentElement.removeAttribute("data-theme");
+      }
     } catch {
       // ignore storage errors
     }
   }, []);
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+    if (next === "dark") {
+      document.documentElement.setAttribute("data-theme", "dark");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+  }
 
   useEffect(() => {
     try {
@@ -737,6 +765,24 @@ export function StorefrontClient({
             <Package size={16} strokeWidth={1.8} />
           </button>
           <button
+            id="theme-toggle-btn"
+            type="button"
+            className="kp-theme-btn"
+            onClick={toggleTheme}
+            aria-label={
+              theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+            }
+            title={
+              theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+            }
+          >
+            {theme === "dark" ? (
+              <Sun size={15} strokeWidth={1.8} />
+            ) : (
+              <Moon size={15} strokeWidth={1.8} />
+            )}
+          </button>
+          <button
             id="open-bag-btn"
             className="kp-bag-btn"
             onClick={() => {
@@ -1291,8 +1337,8 @@ export function StorefrontClient({
                         <div className="kp-woven-specs">
                           {activeProduct.composition} · {activeProduct.fitNote}
                           <br />
-                          Size {selectedSize}: Chest {activeSizeRow.chestCm} cm ·
-                          Length {activeSizeRow.lengthCm} cm
+                          Size {selectedSize}: Length {activeSizeRow.lengthIn}&quot; ·
+                          Chest {activeSizeRow.chestIn}&quot; · Armhole {activeSizeRow.armholeIn}&quot;
                         </div>
                       </div>
                     </div>
@@ -1457,8 +1503,8 @@ export function StorefrontClient({
               </div>
 
               <div className="kp-measure-line">
-                Chest {activeSizeRow.chestCm} cm · Length {activeSizeRow.lengthCm}{" "}
-                cm ·{" "}
+                Length {activeSizeRow.lengthIn}&quot; · Chest {activeSizeRow.chestIn}&quot;{" "}
+                · Shoulder {activeSizeRow.shoulderIn}&quot; ·{" "}
                 {activeStockForSize > 0 && activeStockForSize <= 5
                   ? `Only ${activeStockForSize} left`
                   : activeStockForSize > 0
@@ -1532,6 +1578,11 @@ export function StorefrontClient({
                   <ShieldCheck size={13} /> 7-day exchange
                 </span>
               </div>
+
+              <p className="kp-color-disclaimer">
+                Disclaimer: Due to difference in lighting and environment, the
+                color of the product may vary a bit.
+              </p>
             </aside>
           </section>
         )}
@@ -1597,6 +1648,7 @@ export function StorefrontClient({
             <img
               src={withV2("/images/kingplus-logo.png")}
               alt="KingPlus"
+              className="kp-footer-logo"
               style={{ height: 50, width: "auto" }}
             />
             <div style={{ fontSize: 12, color: "var(--ink-secondary)" }}>
@@ -2057,37 +2109,41 @@ export function StorefrontClient({
             <p
               style={{
                 marginTop: 6,
-                fontSize: 13,
+                fontSize: 12.5,
                 color: "var(--ink-secondary)",
               }}
             >
-              All measurements are in centimeters (cm) taken flat. Between sizes?
-              Size up for a relaxed layered look.
+              All measurements are in inches taken flat. Between sizes? Size up
+              for a relaxed layered look.
             </p>
-            <table className="kp-table">
-              <thead>
-                <tr>
-                  <th>Size</th>
-                  <th>Chest (cm)</th>
-                  <th>Length (cm)</th>
-                  <th>Shoulder (cm)</th>
-                  <th>Sleeve (cm)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {SIZE_GUIDE_ROWS.map((row) => (
-                  <tr key={row.size}>
-                    <td>
-                      <strong>{row.size}</strong>
-                    </td>
-                    <td>{row.chestCm}</td>
-                    <td>{row.lengthCm}</td>
-                    <td>{row.shoulderCm}</td>
-                    <td>{row.sleeveCm}</td>
+            <div className="kp-size-chart-wrap">
+              <table className="kp-size-chart" aria-label="KingPlus Size Chart">
+                <thead>
+                  <tr>
+                    <th>DESCRIPTION</th>
+                    {GARMENT_SIZES.map((sz) => (
+                      <th key={sz}>{sz}</th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {SIZE_CHART_METRICS.map((metric) => (
+                    <tr key={metric.key}>
+                      <td>{metric.label}</td>
+                      {SIZE_GUIDE_ROWS.map((row) => (
+                        <td key={`${metric.key}-${row.size}`}>
+                          {row[metric.key]}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="kp-size-chart-footer">
+                <span className="kp-size-chart-url">kingplus.store</span>
+                <span className="kp-size-chart-made">Made in Pakistan</span>
+              </div>
+            </div>
           </div>
         </div>
       )}

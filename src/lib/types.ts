@@ -101,15 +101,27 @@ export interface PublicSettings {
 
 export interface StoreSizeGuideRow {
   size: GarmentSize;
-  chestCm: number;
-  lengthCm: number;
-  shoulderCm: number;
-  sleeveCm: number;
+  lengthIn: number;
+  shoulderIn: number;
+  chestIn: number;
+  sleeveIn: number;
+  armholeIn: number;
 }
 
 export const SIZE_GUIDE_ROWS: StoreSizeGuideRow[] = [
-  { size: "S", chestCm: 96, lengthCm: 69, shoulderCm: 43, sleeveCm: 62 },
-  { size: "M", chestCm: 102, lengthCm: 71, shoulderCm: 45, sleeveCm: 64 },
-  { size: "L", chestCm: 108, lengthCm: 73, shoulderCm: 47, sleeveCm: 66 },
-  { size: "XL", chestCm: 114, lengthCm: 75, shoulderCm: 49, sleeveCm: 67 },
+  { size: "S", lengthIn: 26, shoulderIn: 21, chestIn: 21, sleeveIn: 21.5, armholeIn: 8.5 },
+  { size: "M", lengthIn: 27, shoulderIn: 22, chestIn: 22, sleeveIn: 22, armholeIn: 9 },
+  { size: "L", lengthIn: 28, shoulderIn: 23, chestIn: 23, sleeveIn: 23, armholeIn: 9.5 },
+  { size: "XL", lengthIn: 29, shoulderIn: 24, chestIn: 24, sleeveIn: 23.5, armholeIn: 10 },
+];
+
+export const SIZE_CHART_METRICS: {
+  key: keyof Omit<StoreSizeGuideRow, "size">;
+  label: string;
+}[] = [
+  { key: "lengthIn", label: "LENGTH" },
+  { key: "shoulderIn", label: "SHOULDER" },
+  { key: "chestIn", label: "CHEST" },
+  { key: "sleeveIn", label: "SLEEVE" },
+  { key: "armholeIn", label: "ARMHOLE" },
 ];
