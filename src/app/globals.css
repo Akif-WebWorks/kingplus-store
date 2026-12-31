@@ -818,33 +818,33 @@ img {
   position: relative;
   width: 100%;
   max-width: 100%;
-  padding: 22px 0 30px;
-  border-top: 1px solid rgba(23, 22, 20, 0.08);
+  padding: 60px 0 66px;
+  border-top: 1px solid rgba(23, 22, 20, 0.09);
 }
 
 .kp-rack-section + .kp-rack-section {
-  border-top: 1px solid rgba(23, 22, 20, 0.08);
-  padding-top: 38px;
-  margin-top: 10px;
+  border-top: 1px solid rgba(23, 22, 20, 0.09);
+  padding-top: 66px;
+  margin-top: 0;
 }
 
 .kp-rack-section-head {
   text-align: center;
-  padding: 0 18px 10px;
+  padding: 0 20px 28px;
 }
 
 .kp-rack-section-title {
   font-family: var(--font-serif);
   font-size: clamp(26px, 3.2vw, 38px);
   font-weight: 500;
-  line-height: 1.06;
-  margin-top: 4px;
+  line-height: 1.08;
+  margin-top: 8px;
 }
 
 .kp-rack-section-sub {
   font-size: 12.5px;
   color: var(--ink-secondary);
-  margin-top: 4px;
+  margin-top: 8px;
 }
 
 /* Realistic beige paper price hang-tag hanging from collar */
@@ -2405,15 +2405,18 @@ img {
     max-width: 84px;
   }
   .kp-rack-section {
-    padding: 14px 0 22px;
+    padding: 46px 0 52px;
   }
   .kp-rack-section + .kp-rack-section {
-    padding-top: 28px;
+    padding-top: 50px;
+  }
+  .kp-rack-section-head {
+    padding: 0 18px 24px;
   }
   .kp-rack-viewport {
     width: 100%;
     max-width: 100%;
-    padding: 12px 0 6px;
+    padding: 18px 0 14px;
   }
   .kp-rack-rail-wrap {
     width: 100%;
@@ -2428,7 +2431,7 @@ img {
   .kp-rack-track {
     width: 100%;
     justify-content: flex-start;
-    padding: 4px 19vw 14px;
+    padding: 4px 19vw 16px;
     gap: 12px;
   }
   .kp-hanger-slot {
@@ -2445,8 +2448,9 @@ img {
     flex-direction: column;
     align-items: stretch;
     text-align: center;
-    padding: 0 16px;
-    gap: 12px;
+    margin-top: 16px;
+    padding: 0 18px;
+    gap: 14px;
   }
   .kp-rack-footer .kp-btn-compact {
     justify-content: center;
@@ -3733,8 +3737,8 @@ body,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-top: 10px;
-  padding: 5px 12px;
+  margin-top: 16px;
+  padding: 8px 16px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-hairline);
   background: rgba(255, 253, 249, 0.72);
