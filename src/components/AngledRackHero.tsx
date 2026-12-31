@@ -24,13 +24,18 @@ export function AngledRackHero({
   const [rackFilter, setRackFilter] = useState<"thermal" | "irish">("thermal");
   const [activeIdx, setActiveIdx] = useState<number>(0);
   const [isBackHover, setIsBackHover] = useState<boolean>(false);
-  const touchStartX = useRef<number | null>(null);
   const heroRef = useRef<HTMLElement | null>(null);
 
-  // Refs keep wheel listener fresh without re-binding on every render
+  // Refs keep wheel & touch listeners fresh without re-binding on every render
   const activeIdxRef = useRef<number>(0);
   const lastStepTimeRef = useRef<number>(0);
   const reachedEndTimeRef = useRef<number>(0);
+
+  // Touch gesture tracking for mobile screen-lock swipe stepping
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const touchAxisRef = useRef<"x" | "y" | null>(null);
+  const touchDidStepRef = useRef<boolean>(false);
+  const touchShouldLockRef = useRef<boolean>(false);
 
   const visibleProducts = useMemo(() => {
     const isIrish = (p: Product) =>
@@ -45,28 +50,26 @@ export function AngledRackHero({
   activeIdxRef.current = safeIdx;
   const activeProduct = visibleProducts[safeIdx] ?? visibleProducts[0];
 
-  // Screen-lock wheel stepper: holds screen on hero while stepping 1 shirt per scroll,
+  // Desktop wheel screen-lock stepper + Mobile touch screen-lock stepper:
+  // holds screen on hero while stepping 1 shirt per scroll/swipe,
   // then releases smoothly to Section 2 once the last shirt is reached.
   useEffect(() => {
     if (count <= 1) return;
 
+    const STEP_COOLDOWN_MS = 380;
+    const RELEASE_BUFFER_MS = 480;
+
     function onWheel(e: WheelEvent) {
       if (window.innerWidth < 961) return;
-      // Never intercept scroll inside drawers/modals or with pinch-zoom
       if (e.ctrlKey || document.querySelector(".kp-overlay")) return;
-      // Ignore tiny trackpad jitter
       if (Math.abs(e.deltaY) < 8) return;
-      // Only lock while user is seated on the hero section (top of page)
       if (window.scrollY > 18) return;
 
       const cur = activeIdxRef.current;
       const now = Date.now();
-      const STEP_COOLDOWN_MS = 380;
-      const RELEASE_BUFFER_MS = 480;
 
       if (e.deltaY > 0) {
         if (cur < count - 1) {
-          // Hold screen here and advance 1 shirt per wheel flick
           e.preventDefault();
           if (now - lastStepTimeRef.current < STEP_COOLDOWN_MS) return;
           lastStepTimeRef.current = now;
@@ -76,28 +79,132 @@ export function AngledRackHero({
           if (next === count - 1) {
             reachedEndTimeRef.current = now;
           }
-        } else {
-          // On last shirt: pause trackpad inertia briefly so user sees last shirt,
-          // then release naturally straight into Section 2!
-          if (now - reachedEndTimeRef.current < RELEASE_BUFFER_MS) {
-            e.preventDefault();
-          }
-        }
-      } else if (e.deltaY < 0) {
-        if (cur > 0) {
-          // Hold screen here and step 1 shirt back
+        } else if (now - reachedEndTimeRef.current < RELEASE_BUFFER_MS) {
           e.preventDefault();
-          if (now - lastStepTimeRef.current < STEP_COOLDOWN_MS) return;
+        }
+      } else if (e.deltaY < 0 && cur > 0) {
+        e.preventDefault();
+        if (now - lastStepTimeRef.current < STEP_COOLDOWN_MS) return;
+        lastStepTimeRef.current = now;
+        setIsBackHover(false);
+        setActiveIdx(cur - 1);
+      }
+    }
+
+    const heroEl = heroRef.current;
+
+    function onTouchStart(e: TouchEvent) {
+      if (document.querySelector(".kp-overlay")) {
+        touchStartRef.current = null;
+        return;
+      }
+      const t = e.touches[0];
+      if (!t) return;
+      touchStartRef.current = { x: t.clientX, y: t.clientY };
+      touchAxisRef.current = null;
+      touchDidStepRef.current = false;
+      // Lock only if user starts gesture while seated cleanly at top on the hero
+      touchShouldLockRef.current = window.scrollY <= 18;
+    }
+
+    function onTouchMove(e: TouchEvent) {
+      const start = touchStartRef.current;
+      if (!start || document.querySelector(".kp-overlay")) return;
+      const t = e.touches[0];
+      if (!t) return;
+
+      const dx = t.clientX - start.x;
+      const dy = t.clientY - start.y;
+
+      if (!touchAxisRef.current) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        touchAxisRef.current = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      }
+
+      // Horizontal left/right swipe directly flips shirts
+      if (touchAxisRef.current === "x") {
+        if (touchDidStepRef.current) return;
+        if (Math.abs(dx) >= 36) {
+          touchDidStepRef.current = true;
+          const cur = activeIdxRef.current;
+          const next = dx < 0 ? (cur + 1) % count : (cur - 1 + count) % count;
+          const now = Date.now();
           lastStepTimeRef.current = now;
+          if (next === count - 1) reachedEndTimeRef.current = now;
           setIsBackHover(false);
-          setActiveIdx(cur - 1);
+          setActiveIdx(next);
+        }
+        return;
+      }
+
+      // Vertical scroll-to-change on mobile while hero is at top of viewport
+      if (!touchShouldLockRef.current || window.scrollY > 18) return;
+
+      const cur = activeIdxRef.current;
+      const now = Date.now();
+
+      // Finger moving UP = user wants to scroll DOWN (next shirt)
+      if (dy < 0) {
+        if (cur < count - 1) {
+          e.preventDefault();
+          if (!touchDidStepRef.current && Math.abs(dy) >= 32) {
+            if (now - lastStepTimeRef.current >= 220) {
+              touchDidStepRef.current = true;
+              lastStepTimeRef.current = now;
+              const next = cur + 1;
+              setIsBackHover(false);
+              setActiveIdx(next);
+              if (next === count - 1) {
+                reachedEndTimeRef.current = now;
+              }
+            }
+          }
+        } else if (
+          touchDidStepRef.current ||
+          now - reachedEndTimeRef.current < RELEASE_BUFFER_MS
+        ) {
+          // Stay on last shirt for this swipe; next fresh swipe releases to Section 2!
+          e.preventDefault();
+        }
+      } else if (dy > 0) {
+        // Finger moving DOWN = user wants to scroll UP (previous shirt)
+        if (cur > 0) {
+          e.preventDefault();
+          if (!touchDidStepRef.current && Math.abs(dy) >= 32) {
+            if (now - lastStepTimeRef.current >= 220) {
+              touchDidStepRef.current = true;
+              lastStepTimeRef.current = now;
+              setIsBackHover(false);
+              setActiveIdx(cur - 1);
+            }
+          }
         }
       }
     }
 
+    function onTouchEnd() {
+      touchStartRef.current = null;
+      touchAxisRef.current = null;
+      touchDidStepRef.current = false;
+      touchShouldLockRef.current = false;
+    }
+
     window.addEventListener("wheel", onWheel, { passive: false });
+    if (heroEl) {
+      heroEl.addEventListener("touchstart", onTouchStart, { passive: true });
+      heroEl.addEventListener("touchmove", onTouchMove, { passive: false });
+      heroEl.addEventListener("touchend", onTouchEnd, { passive: true });
+      heroEl.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    }
+
     return () => {
       window.removeEventListener("wheel", onWheel);
+      if (heroEl) {
+        heroEl.removeEventListener("touchstart", onTouchStart);
+        heroEl.removeEventListener("touchmove", onTouchMove);
+        heroEl.removeEventListener("touchend", onTouchEnd);
+        heroEl.removeEventListener("touchcancel", onTouchEnd);
+      }
     };
   }, [count, rackFilter]);
 
@@ -151,15 +258,6 @@ export function AngledRackHero({
       ref={heroRef}
       className="kp-ar-hero kp-ar-screen-lock"
       aria-label="Interactive Clothing Rack Showcase"
-      onTouchStart={(e) => {
-        touchStartX.current = e.touches[0]?.clientX ?? null;
-      }}
-      onTouchEnd={(e) => {
-        if (touchStartX.current === null) return;
-        const dx = (e.changedTouches[0]?.clientX ?? 0) - touchStartX.current;
-        touchStartX.current = null;
-        if (Math.abs(dx) > 42) step(dx < 0 ? 1 : -1);
-      }}
     >
       {/* Left vertical minimal index indicator */}
       <div className="kp-ar-left-rail" aria-hidden="true">

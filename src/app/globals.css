@@ -4963,13 +4963,39 @@ body,
 }
 
 @media (max-width: 480px) {
+  .kp-ar-hero {
+    padding: 10px 14px 0;
+  }
   .kp-ar-stage {
-    --gw: 175px;
-    --step-x: 22px;
-    --rack-top: 12px;
+    --gw: 172px;
+    --step-x: 24px;
+    --rack-top: 10px;
+    height: calc(var(--rack-top) + var(--gh) + 18px);
   }
   .kp-ar-rod {
     width: 340px;
+  }
+  .kp-ar-title {
+    font-size: 30px;
+  }
+  .kp-ar-divider,
+  .kp-ar-desc {
+    display: none;
+  }
+  .kp-ar-specs {
+    margin-top: 10px;
+    gap: 5px;
+    max-width: 270px;
+  }
+  .kp-ar-cta-row {
+    margin-top: 14px;
+    gap: 16px;
+  }
+  .kp-ar-info {
+    padding: 2px 2px 10px;
+  }
+  .kp-ar-bottom {
+    padding: 10px 0 12px;
   }
 }
 
@@ -5209,6 +5235,12 @@ body,
 }
 
 @media (max-width: 960px) {
+  .kp-ar-screen-lock {
+    min-height: calc(100svh - 70px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
   .kp-ar-top-bar {
     justify-content: center;
   }
@@ -5216,7 +5248,9 @@ body,
     justify-content: center;
   }
   .kp-ar-scroll-hint {
-    display: none;
+    justify-content: center;
+    margin-bottom: 10px;
+    font-size: 10px;
   }
   .kp-ar-bottom-progress {
     width: 92px;
