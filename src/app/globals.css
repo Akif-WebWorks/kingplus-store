@@ -462,11 +462,286 @@ img {
 }
 
 .kp-hanger-img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
   filter: drop-shadow(0 24px 24px rgba(32, 24, 16, 0.24));
   pointer-events: none;
+  transition: opacity 0.38s ease, transform 0.38s var(--ease-spring);
+}
+
+.kp-hanger-img.is-front {
+  opacity: 1;
+}
+
+.kp-hanger-img.is-back {
+  opacity: 0;
+}
+
+.kp-hanger-slot.has-back:hover .kp-hanger-img.is-front,
+.kp-hanger-slot.has-back:focus-visible .kp-hanger-img.is-front {
+  opacity: 0;
+}
+
+.kp-hanger-slot.has-back:hover .kp-hanger-img.is-back,
+.kp-hanger-slot.has-back:focus-visible .kp-hanger-img.is-back {
+  opacity: 1;
+}
+
+.kp-hover-view-pill {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  z-index: 6;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: rgba(23, 22, 20, 0.82);
+  color: #fffdf9;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease, transform 0.28s var(--ease-spring);
+}
+
+.kp-hanger-slot.has-back:hover .kp-hover-view-pill {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Top Runway Model Hero Carousel (Velvet-inspired 3-up depth-scaled arc) */
+.kp-hero-runway {
+  position: relative;
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 10px clamp(14px, 4vw, 48px) 34px;
+  overflow-x: clip;
+}
+
+.kp-hero-runway-head {
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.kp-hero-runway-sub {
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  margin-top: 6px;
+}
+
+.kp-runway-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 2.2vw, 28px);
+  padding: 10px clamp(44px, 5vw, 72px) 6px;
+  min-height: 0;
+  perspective: 1400px;
+}
+
+.kp-runway-stage .kp-circle-arrow.is-left {
+  left: 0;
+}
+
+.kp-runway-stage .kp-circle-arrow.is-right {
+  right: 0;
+}
+
+.kp-runway-slide {
+  position: relative;
+  flex: 0 0 auto;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--bg-shadow-edge);
+  border: 1px solid var(--border-hairline);
+  transition: transform 0.52s var(--ease-spring), opacity 0.42s ease,
+    box-shadow 0.42s ease, filter 0.42s ease;
+  cursor: pointer;
+}
+
+.kp-runway-slide.is-side {
+  width: clamp(150px, 19vw, 250px);
+  aspect-ratio: 3 / 4;
+  opacity: 0.62;
+  filter: saturate(0.86);
+  transform: scale(0.88) translateY(8px);
+  box-shadow: 0 18px 34px -22px rgba(28, 22, 16, 0.24);
+}
+
+.kp-runway-slide.is-side:hover {
+  opacity: 0.86;
+  transform: scale(0.92) translateY(4px);
+}
+
+.kp-runway-slide.is-center {
+  width: clamp(235px, 29vw, 370px);
+  aspect-ratio: 3 / 4;
+  z-index: 6;
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  box-shadow: 0 34px 58px -28px rgba(28, 22, 16, 0.36),
+    0 10px 22px -12px rgba(28, 22, 16, 0.16);
+  border-color: var(--border-strong);
+}
+
+.kp-runway-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+  pointer-events: none;
+  transition: transform 0.6s var(--ease-spring);
+}
+
+.kp-runway-slide.is-center:hover .kp-runway-img {
+  transform: scale(1.03);
+}
+
+.kp-runway-badge {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 253, 249, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(23, 22, 20, 0.12);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-primary);
+  pointer-events: none;
+}
+
+.kp-runway-pin {
+  position: absolute;
+  top: 47%;
+  left: 56%;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 253, 249, 0.96);
+  border: 1.5px solid var(--ink-primary);
+  color: var(--ink-primary);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 20px rgba(23, 22, 20, 0.28);
+  transition: transform 0.22s var(--ease-spring), background 0.2s ease,
+    color 0.2s ease;
+  z-index: 4;
+}
+
+.kp-runway-pin::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 253, 249, 0.85);
+  animation: kp-pin-pulse 2.2s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes kp-pin-pulse {
+  0% {
+    transform: scale(0.88);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+.kp-runway-pin:hover {
+  background: var(--ink-primary);
+  color: var(--ink-inverse);
+  transform: translate(-50%, -50%) scale(1.1);
+}
+
+.kp-runway-caption {
+  max-width: 560px;
+  margin: 18px auto 0;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.kp-runway-progress {
+  width: min(260px, 72vw);
+  height: 2.5px;
+  border-radius: var(--radius-pill);
+  background: rgba(23, 22, 20, 0.14);
+  overflow: hidden;
+  position: relative;
+}
+
+.kp-runway-progress-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--ink-primary);
+  transition: transform 0.42s var(--ease-spring);
+}
+
+.kp-runway-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+
+.kp-runway-color-title {
+  font-family: var(--font-serif);
+  font-size: clamp(22px, 2.4vw, 28px);
+  font-weight: 500;
+  color: var(--ink-primary);
+  line-height: 1.08;
+}
+
+.kp-runway-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kp-runway-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  padding: 2px;
+  border: 1.5px solid transparent;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.kp-runway-swatch span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 1px solid rgba(23, 22, 20, 0.2);
+}
+
+.kp-runway-swatch.is-active {
+  border-color: var(--ink-primary);
+  transform: scale(1.12);
 }
 
 /* Brushed-steel hanger clip mounting real Irish Fabric shirt cards onto the wooden rail */
@@ -540,7 +815,8 @@ img {
   position: relative;
   width: 100%;
   max-width: 100%;
-  padding: 18px 0 28px;
+  padding: 22px 0 30px;
+  border-top: 1px solid rgba(23, 22, 20, 0.08);
 }
 
 .kp-rack-section + .kp-rack-section {
@@ -583,7 +859,8 @@ img {
   box-shadow: 0 8px 14px -6px rgba(23, 22, 20, 0.28);
   text-align: center;
   pointer-events: none;
-  transition: transform 0.4s var(--ease-spring);
+  z-index: 5;
+  transition: transform 0.4s var(--ease-spring), opacity 0.28s ease;
 }
 
 .kp-hangtag::before {
@@ -613,6 +890,10 @@ img {
   transform: rotate(-5deg) translateY(2px);
 }
 
+.kp-hanger-slot.has-back:hover .kp-hangtag {
+  opacity: 0;
+}
+
 .kp-hangtag-brand {
   display: block;
   font-size: 6.5px;
@@ -629,45 +910,6 @@ img {
   color: var(--ink-primary);
   letter-spacing: -0.01em;
   white-space: nowrap;
-}
-
-.kp-hangtag-old {
-  display: block;
-  font-size: 7.5px;
-  color: var(--ink-muted);
-  text-decoration: line-through;
-  line-height: 1.1;
-}
-
-/* Refined Editorial Sale Badge on Rack Cards & Detail View */
-.kp-sale-tag {
-  position: absolute;
-  top: 22%;
-  left: 11%;
-  z-index: 6;
-  padding: 4px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-rust);
-  color: #fffdf9;
-  font-size: 8.5px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  box-shadow: 0 6px 14px -5px rgba(141, 59, 38, 0.5);
-  pointer-events: none;
-}
-
-.kp-sale-inline {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 9px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-rust);
-  color: #fffdf9;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 .kp-cat-switch-row {
@@ -693,13 +935,6 @@ img {
 .kp-cat-chip:hover {
   border-color: var(--ink-primary);
   color: var(--ink-primary);
-}
-
-.kp-hanger-compare {
-  font-size: 10.5px;
-  color: var(--ink-muted);
-  text-decoration: line-through;
-  margin-left: 5px;
 }
 
 .kp-hanger-meta {
@@ -1053,6 +1288,82 @@ img {
   flex-direction: column;
   align-items: center;
   gap: 14px;
+  width: 100%;
+  max-width: 390px;
+}
+
+.kp-3d-front-img.is-photo {
+  object-fit: cover;
+  object-position: top center;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-shadow-edge);
+  filter: none;
+  box-shadow: var(--shadow-garment-focus);
+}
+
+/* 3-up Gallery Thumbnails directly below the 1 primary stage image (4 images total) */
+.kp-gallery-thumbs {
+  width: min(88vw, 336px);
+  max-width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.kp-gallery-thumb {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+  background: rgba(255, 253, 249, 0.85);
+  padding: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.22s var(--ease-spring), border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.kp-gallery-thumb.is-photo {
+  padding: 0;
+}
+
+.kp-gallery-thumb:hover {
+  border-color: var(--ink-primary);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px -12px rgba(23, 22, 20, 0.28);
+}
+
+.kp-gallery-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.kp-gallery-thumb.is-photo img {
+  object-fit: cover;
+  object-position: top center;
+}
+
+.kp-gallery-thumb-label {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(23, 22, 20, 0.78);
+  color: #fffdf9;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .kp-turn-hint {
@@ -1239,6 +1550,55 @@ img {
   color: var(--ink-muted);
 }
 
+/* Quantity Picker on Single Product Detail Panel */
+.kp-qty-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.kp-qty-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 38px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+}
+
+.kp-qty-picker button {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-primary);
+  transition: background 0.18s ease;
+}
+
+.kp-qty-picker button:hover:not(:disabled) {
+  background: rgba(23, 22, 20, 0.08);
+}
+
+.kp-qty-picker button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.kp-qty-value {
+  min-width: 24px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+
 /* Primary & Secondary Pills */
 .kp-btn-primary {
   width: 100%;
@@ -1336,11 +1696,15 @@ img {
   display: flex;
   width: max-content;
   gap: 44px;
-  animation: kp-marquee 26s linear infinite;
+  animation: kp-marquee 78s linear infinite;
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.22em;
   text-transform: uppercase;
+}
+
+.kp-ticker:hover .kp-ticker-track {
+  animation-play-state: paused;
 }
 
 .kp-ticker-item {
@@ -1963,6 +2327,39 @@ img {
   }
   .kp-stage-heading {
     font-size: 27px;
+  }
+  .kp-hero-runway {
+    padding: 8px 10px 26px;
+  }
+  .kp-runway-stage {
+    gap: 8px;
+    padding: 6px 2px 4px;
+    overflow: hidden;
+  }
+  .kp-runway-slide.is-side {
+    width: 19vw;
+    opacity: 0.48;
+    transform: scale(0.92);
+  }
+  .kp-runway-slide.is-center {
+    width: 66vw;
+    max-width: 290px;
+  }
+  .kp-runway-stage .kp-circle-arrow.is-left {
+    left: 6px;
+  }
+  .kp-runway-stage .kp-circle-arrow.is-right {
+    right: 6px;
+  }
+  .kp-runway-pin {
+    width: 30px;
+    height: 30px;
+    font-size: 11px;
+  }
+  .kp-gallery-thumbs {
+    width: 100%;
+    max-width: 310px;
+    gap: 8px;
   }
   .kp-rack-section {
     padding: 14px 0 22px;

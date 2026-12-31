@@ -31,6 +31,7 @@ import {
 } from "@/lib/types";
 import { formatPrice, formatWhatsAppNumber } from "@/lib/format";
 import { generateEventId, getMetaCookies, trackPixelEvent } from "@/lib/pixel";
+import { ConfettiBurst } from "@/components/ConfettiBurst";
 
 interface StorefrontClientProps {
   initialProducts: Product[];
@@ -47,6 +48,12 @@ export function StorefrontClient({
   const [viewMode, setViewMode] = useState<"rack" | "focus">("rack");
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const [selectedSize, setSelectedSize] = useState<GarmentSize>("M");
+  const [productQty, setProductQty] = useState<number>(1);
+  const [selectedGalleryIdx, setSelectedGalleryIdx] = useState<number>(0);
+  const [heroModelIdx, setHeroModelIdx] = useState<number>(0);
+  const [missingBackIds, setMissingBackIds] = useState<Record<string, boolean>>({});
+  const [confettiKey, setConfettiKey] = useState<number>(0);
+  const [confettiOriginY, setConfettiOriginY] = useState<number>(0.42);
 
   // 3D drag/flip state for Focus Showcase
   const [isFlipped, setIsFlipped] = useState<boolean>(false);
@@ -195,8 +202,15 @@ export function StorefrontClient({
 
   const grandTotal = subtotal + shippingFee;
 
+  function triggerCelebration(originY = 0.42) {
+    setConfettiOriginY(originY);
+    setConfettiKey((k) => k + 1);
+  }
+
   function openFocusForIndex(idx: number) {
     setActiveIndex(idx);
+    setSelectedGalleryIdx(0);
+    setProductQty(1);
     setIsFlipped(false);
     setDragTiltY(0);
     setDragTiltX(0);
@@ -213,6 +227,8 @@ export function StorefrontClient({
     if (targetGlobalIdx >= 0) {
       setActiveIndex(targetGlobalIdx);
     }
+    setSelectedGalleryIdx(0);
+    setProductQty(1);
     setIsFlipped(false);
     setDragTiltY(0);
     setDragTiltX(0);
@@ -265,6 +281,7 @@ export function StorefrontClient({
     if (!activeProduct) return;
     const avail = activeProduct.stock[selectedSize] || 0;
     if (avail <= 0) return;
+    const qtyToAdd = Math.max(1, Math.min(avail, productQty));
 
     setCart((prev) => {
       const idx = prev.findIndex(
@@ -272,7 +289,7 @@ export function StorefrontClient({
           item.productId === activeProduct.id && item.size === selectedSize
       );
       if (idx >= 0) {
-        const nextQty = Math.min(avail, prev[idx].quantity + 1);
+        const nextQty = Math.min(avail, prev[idx].quantity + qtyToAdd);
         const copy = [...prev];
         copy[idx] = { ...copy[idx], quantity: nextQty };
         return copy;
@@ -286,7 +303,7 @@ export function StorefrontClient({
           colorName: activeProduct.colorName,
           colorHex: activeProduct.colorHex,
           size: selectedSize,
-          quantity: 1,
+          quantity: qtyToAdd,
           unitPricePkr: activeProduct.pricePkr,
           frontImage: activeProduct.frontImage,
         },
@@ -295,12 +312,14 @@ export function StorefrontClient({
 
     trackPixelEvent("AddToCart", {
       currency: settings.currency || "PKR",
-      value: activeProduct.pricePkr,
+      value: activeProduct.pricePkr * qtyToAdd,
       content_ids: [activeProduct.id],
       content_name: `${activeProduct.name} — ${activeProduct.colorName}`,
       content_type: "product",
-      num_items: 1,
+      num_items: qtyToAdd,
     });
+
+    triggerCelebration(0.36);
 
     setCheckoutError(null);
     setCheckoutStep(openCheckoutImmediately ? "checkout" : "bag");
@@ -309,9 +328,9 @@ export function StorefrontClient({
     if (openCheckoutImmediately) {
       trackPixelEvent("InitiateCheckout", {
         currency: settings.currency || "PKR",
-        value: subtotal + activeProduct.pricePkr,
+        value: subtotal + activeProduct.pricePkr * qtyToAdd,
         content_ids: [activeProduct.id],
-        num_items: bagCount + 1,
+        num_items: bagCount + qtyToAdd,
       });
     }
   }
@@ -385,6 +404,7 @@ export function StorefrontClient({
       setPlacedOrder(order);
       setCart([]);
       setCheckoutStep("done");
+      triggerCelebration(0.42);
 
       // Fire browser Meta Pixel Purchase with EXACT SAME event_id (server CAPI already sent!)
       trackPixelEvent(
@@ -471,16 +491,9 @@ export function StorefrontClient({
   function withV2(src: string): string {
     if (!src) return src;
     if (src.startsWith("/images/") && !src.includes("?v=")) {
-      return `${src}?v=4`;
+      return `${src}?v=5`;
     }
     return src;
-  }
-
-  function getSalePercent(prod: Product): number {
-    if (!prod.comparePricePkr || prod.comparePricePkr <= prod.pricePkr) return 0;
-    return Math.round(
-      ((prod.comparePricePkr - prod.pricePkr) / prod.comparePricePkr) * 100
-    );
   }
 
   function isIrishProduct(prod: Product): boolean {
@@ -488,6 +501,29 @@ export function StorefrontClient({
       prod.id.startsWith("kp-irish-") ||
       prod.collectionName.toLowerCase().includes("irish")
     );
+  }
+
+  function getBackImage(prod: Product): string | null {
+    if (prod.frontImage.includes("-front.png")) {
+      return withV2(prod.frontImage.replace("-front.png", "-back.png"));
+    }
+    return null;
+  }
+
+  function getSideImage(prod: Product): string | null {
+    if (prod.frontImage.includes("-front.png")) {
+      return withV2(prod.frontImage.replace("-front.png", "-side.png"));
+    }
+    return null;
+  }
+
+  function getModelImage(prod: Product): string | null {
+    if (prod.frontImage.includes("-front.png")) {
+      if (isIrishProduct(prod) || prod.id === "kp-henley-rust") {
+        return withV2(prod.frontImage.replace("-front.png", "-model.jpg"));
+      }
+    }
+    return null;
   }
 
   function getPlacketImage(prod: Product): string {
@@ -499,6 +535,34 @@ export function StorefrontClient({
 
   function getSecondaryDetailImage(prod: Product): string {
     return withV2(prod.detailImage);
+  }
+
+  function getGalleryImages(
+    prod: Product
+  ): { src: string; label: string; kind: "garment" | "photo" }[] {
+    const front = withV2(prod.frontImage);
+    const back = getBackImage(prod) || withV2(prod.detailImage);
+    const side = getSideImage(prod) || getPlacketImage(prod);
+    const model = getModelImage(prod);
+
+    const fourth = model
+      ? { src: model, label: "Model", kind: "photo" as const }
+      : { src: getPlacketImage(prod), label: "Collar", kind: "photo" as const };
+
+    return [
+      { src: front, label: "Front", kind: "garment" },
+      {
+        src: back,
+        label: "Back",
+        kind: back.endsWith(".png") || back.includes(".png?") ? "garment" : "photo",
+      },
+      {
+        src: side,
+        label: "Side",
+        kind: side.endsWith(".png") || side.includes(".png?") ? "garment" : "photo",
+      },
+      fourth,
+    ];
   }
 
   const collectionGroups = useMemo(() => {
@@ -517,7 +581,7 @@ export function StorefrontClient({
         key: "irish",
         eyebrow: "New Release · Pure Irish Linen-Cotton",
         title: "Irish Fabric Shirt Collection",
-        subtitle: "Mandarin band collar · No front pocket · Sale prices in Rs.",
+        subtitle: "Mandarin band collar · No front pocket · Cash on Delivery",
         items: irish,
         isIrish: true,
       });
@@ -527,7 +591,7 @@ export function StorefrontClient({
         key: "henley",
         eyebrow: "Winter Studio Drop · Heavyweight Waffle Knit",
         title: "Thermal Fabric Henley Rack",
-        subtitle: "100% combed cotton · Pre-shrunk regular fit · Sale prices in Rs.",
+        subtitle: "100% combed cotton · Pre-shrunk regular fit · Cash on Delivery",
         items: henley,
         isIrish: false,
       });
@@ -595,10 +659,33 @@ export function StorefrontClient({
   }
 
   const activeStockForSize = activeProduct.stock[selectedSize] || 0;
-  const activeSalePct = getSalePercent(activeProduct);
+  const activeGallery = getGalleryImages(activeProduct);
+  const safeGalleryIdx = Math.min(selectedGalleryIdx, activeGallery.length - 1);
+  const primaryGalleryItem = activeGallery[safeGalleryIdx] ?? activeGallery[0];
+  const secondaryGalleryItems = activeGallery
+    .map((item, idx) => ({ ...item, idx }))
+    .filter((item) => item.idx !== safeGalleryIdx);
+
+  const heroModels = products
+    .filter((p) => isIrishProduct(p))
+    .map((p) => ({ product: p, modelSrc: getModelImage(p) }))
+    .filter((x): x is { product: Product; modelSrc: string } => Boolean(x.modelSrc));
+  const safeHeroIdx = heroModels.length
+    ? ((heroModelIdx % heroModels.length) + heroModels.length) % heroModels.length
+    : 0;
+  const heroPrev =
+    heroModels.length > 1
+      ? heroModels[(safeHeroIdx - 1 + heroModels.length) % heroModels.length]
+      : null;
+  const heroCenter = heroModels[safeHeroIdx] ?? null;
+  const heroNext =
+    heroModels.length > 1
+      ? heroModels[(safeHeroIdx + 1) % heroModels.length]
+      : null;
 
   return (
     <div className="kp-shell">
+      <ConfettiBurst triggerKey={confettiKey} originYRatio={confettiOriginY} />
       {/* Minimal Studio Header (Zero Admin link exposed on frontend) */}
       <header className="kp-header">
         <button
@@ -676,7 +763,7 @@ export function StorefrontClient({
           </div>
           <h1 className="kp-stage-heading">
             {viewMode === "rack"
-              ? "New Releases & Sale"
+              ? "Collar-Neck Shirts & Thermal Henleys"
               : `${activeProduct.colorName} ${activeProduct.name}`}
           </h1>
 
@@ -716,9 +803,197 @@ export function StorefrontClient({
           )}
         </div>
 
-        {/* MODE 1: Stacked Interactive Clothes Racks (Irish Fabric ABOVE Thermal Henley) */}
+        {/* MODE 1: Top Runway Model Hero + Stacked Interactive Clothes Racks */}
         {viewMode === "rack" ? (
           <div>
+            {/* Top Collar-Neck Irish Shirt Model Runway Hero (Velvet-inspired 3-up arc) */}
+            {heroCenter && (
+              <section
+                className="kp-hero-runway"
+                aria-label="Irish Collar-Neck Shirt Model Lookbook"
+              >
+                <div className="kp-hero-runway-head">
+                  <div className="kp-stage-eyebrow-label">
+                    Lookbook · Band Collar · No Front Pocket
+                  </div>
+                  <div className="kp-hero-runway-sub">
+                    Tap pin <strong>1</strong> or any look to inspect all 4 studio angles.
+                  </div>
+                </div>
+
+                <div className="kp-runway-stage">
+                  <button
+                    id="hero-model-prev"
+                    type="button"
+                    className="kp-circle-arrow is-left"
+                    onClick={() =>
+                      setHeroModelIdx(
+                        (i) => (i - 1 + heroModels.length) % heroModels.length
+                      )
+                    }
+                    aria-label="Previous collar-neck model look"
+                  >
+                    <ChevronLeft size={20} strokeWidth={1.6} />
+                  </button>
+
+                  {heroPrev && (
+                    <button
+                      type="button"
+                      className="kp-runway-slide is-side"
+                      onClick={() =>
+                        setHeroModelIdx(
+                          (i) => (i - 1 + heroModels.length) % heroModels.length
+                        )
+                      }
+                      aria-label={`View ${heroPrev.product.colorName} on model`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={heroPrev.modelSrc}
+                        alt={`${heroPrev.product.colorName} Irish collar-neck shirt on model`}
+                        className="kp-runway-img"
+                      />
+                    </button>
+                  )}
+
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    className="kp-runway-slide is-center"
+                    onClick={() => {
+                      const gi = products.findIndex(
+                        (p) => p.id === heroCenter.product.id
+                      );
+                      if (gi >= 0) openFocusForIndex(gi);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        const gi = products.findIndex(
+                          (p) => p.id === heroCenter.product.id
+                        );
+                        if (gi >= 0) openFocusForIndex(gi);
+                      }
+                    }}
+                    aria-label={`Shop ${heroCenter.product.colorName} Irish Collar-Neck Shirt`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={heroCenter.modelSrc}
+                      alt={`${heroCenter.product.colorName} Irish collar-neck shirt modeled`}
+                      className="kp-runway-img"
+                    />
+                    <span className="kp-runway-badge">
+                      Collar-Neck · {heroCenter.product.colorName}
+                    </span>
+                    <button
+                      id="hero-hotspot-pin"
+                      type="button"
+                      className="kp-runway-pin"
+                      aria-label={`Quick shop ${heroCenter.product.colorName} shirt`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const gi = products.findIndex(
+                          (p) => p.id === heroCenter.product.id
+                        );
+                        if (gi >= 0) openFocusForIndex(gi);
+                      }}
+                    >
+                      1
+                    </button>
+                  </div>
+
+                  {heroNext && (
+                    <button
+                      type="button"
+                      className="kp-runway-slide is-side"
+                      onClick={() =>
+                        setHeroModelIdx((i) => (i + 1) % heroModels.length)
+                      }
+                      aria-label={`View ${heroNext.product.colorName} on model`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={heroNext.modelSrc}
+                        alt={`${heroNext.product.colorName} Irish collar-neck shirt on model`}
+                        className="kp-runway-img"
+                      />
+                    </button>
+                  )}
+
+                  <button
+                    id="hero-model-next"
+                    type="button"
+                    className="kp-circle-arrow is-right"
+                    onClick={() =>
+                      setHeroModelIdx((i) => (i + 1) % heroModels.length)
+                    }
+                    aria-label="Next collar-neck model look"
+                  >
+                    <ChevronRight size={20} strokeWidth={1.6} />
+                  </button>
+                </div>
+
+                <div className="kp-runway-caption">
+                  <div className="kp-runway-progress" aria-hidden="true">
+                    <div
+                      className="kp-runway-progress-fill"
+                      style={{
+                        width: `${100 / Math.max(1, heroModels.length)}%`,
+                        transform: `translateX(${safeHeroIdx * 100}%)`,
+                      }}
+                    />
+                  </div>
+                  <div className="kp-runway-color-title">
+                    {heroCenter.product.colorName} Irish Shirt
+                  </div>
+                  <div className="kp-runway-meta-row">
+                    <span>
+                      {formatPrice(heroCenter.product.pricePkr, settings.currency)}
+                    </span>
+                    <span>·</span>
+                    <span>Mandarin Band Collar</span>
+                    <span>·</span>
+                    <span>No Front Pocket</span>
+                  </div>
+                  <div
+                    className="kp-runway-swatches"
+                    role="group"
+                    aria-label="Select model colorway"
+                  >
+                    {heroModels.map((item, idx) => (
+                      <button
+                        key={item.product.id}
+                        type="button"
+                        className={`kp-runway-swatch ${
+                          idx === safeHeroIdx ? "is-active" : ""
+                        }`}
+                        title={item.product.colorName}
+                        aria-label={`Show ${item.product.colorName} on model`}
+                        onClick={() => setHeroModelIdx(idx)}
+                      >
+                        <span style={{ backgroundColor: item.product.colorHex }} />
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    id="hero-shop-look-btn"
+                    type="button"
+                    className="kp-btn-compact"
+                    onClick={() => {
+                      const gi = products.findIndex(
+                        (p) => p.id === heroCenter.product.id
+                      );
+                      if (gi >= 0) openFocusForIndex(gi);
+                    }}
+                  >
+                    <span>Shop this look</span>
+                    <ArrowRight size={15} />
+                  </button>
+                </div>
+              </section>
+            )}
+
             {collectionGroups.map((group) => {
               const localActiveIdx = Math.min(
                 rackActiveMap[group.key] || 0,
@@ -761,14 +1036,17 @@ export function StorefrontClient({
                           const globalIdx = products.findIndex(
                             (p) => p.id === product.id
                           );
-                          const salePct = getSalePercent(product);
+                          const backUrl = getBackImage(product);
+                          const hasBack = Boolean(
+                            backUrl && !missingBackIds[product.id]
+                          );
                           return (
                             <button
                               key={product.id}
                               id={`rack-item-${product.slug}`}
                               className={`kp-hanger-slot ${
                                 idx === localActiveIdx ? "is-selected" : ""
-                              }`}
+                              } ${hasBack ? "has-back" : ""}`}
                               style={
                                 { "--stagger": idx } as React.CSSProperties
                               }
@@ -790,28 +1068,36 @@ export function StorefrontClient({
                               aria-label={`Inspect ${product.colorName} ${product.name}`}
                             >
                               <div className="kp-hanger-garment">
-                                {salePct > 0 && (
-                                  <span className="kp-sale-tag" aria-label={`Sale ${salePct}% off`}>
-                                    Sale -{salePct}%
-                                  </span>
-                                )}
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
                                   src={withV2(product.frontImage)}
-                                  alt={`${product.name} in ${product.colorName}`}
-                                  className="kp-hanger-img"
+                                  alt={`${product.name} in ${product.colorName} front view`}
+                                  className="kp-hanger-img is-front"
                                 />
+                                {hasBack && backUrl && (
+                                  <>
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={backUrl}
+                                      alt={`${product.name} in ${product.colorName} back view`}
+                                      className="kp-hanger-img is-back"
+                                      onError={() =>
+                                        setMissingBackIds((prev) => ({
+                                          ...prev,
+                                          [product.id]: true,
+                                        }))
+                                      }
+                                    />
+                                    <span className="kp-hover-view-pill">
+                                      Back View
+                                    </span>
+                                  </>
+                                )}
                                 <div className="kp-hangtag" aria-hidden="true">
                                   <span className="kp-hangtag-brand">KingPlus</span>
                                   <span className="kp-hangtag-price">
                                     {formatPrice(product.pricePkr, settings.currency)}
                                   </span>
-                                  {product.comparePricePkr &&
-                                    product.comparePricePkr > product.pricePkr && (
-                                      <span className="kp-hangtag-old">
-                                        {formatPrice(product.comparePricePkr, settings.currency)}
-                                      </span>
-                                    )}
                                 </div>
                               </div>
 
@@ -825,12 +1111,6 @@ export function StorefrontClient({
                                 </div>
                                 <div className="kp-hanger-badge">
                                   {formatPrice(product.pricePkr, settings.currency)}
-                                  {product.comparePricePkr &&
-                                    product.comparePricePkr > product.pricePkr && (
-                                      <span className="kp-hanger-compare">
-                                        {formatPrice(product.comparePricePkr, settings.currency)}
-                                      </span>
-                                    )}
                                 </div>
                               </div>
                             </button>
@@ -901,7 +1181,7 @@ export function StorefrontClient({
             })}
           </div>
         ) : (
-          /* MODE 2: Focused 3D Studio View (Strictly SAME Category Only) */
+          /* MODE 2: Focused 3D Studio View — 1 Primary + 3 Clickable Gallery Images (Same Category Only) */
           <section
             className="kp-focus-stage"
             aria-label="3D Garment Inspection"
@@ -930,7 +1210,7 @@ export function StorefrontClient({
                 </button>
               )}
 
-              {/* Interactive Drag-to-Turn 3D Garment Column */}
+              {/* Interactive Drag-to-Turn Primary Image + 3 Gallery Thumbnails */}
               <div className="kp-3d-column">
                 <div
                   id="garment-3d-stage"
@@ -951,18 +1231,20 @@ export function StorefrontClient({
                       transform: `rotateX(${dragTiltX}deg) rotateY(${currentRotationY}deg)`,
                     }}
                   >
-                    {/* Front Studio Hanger View */}
+                    {/* Active Primary Gallery View */}
                     <div className="kp-3d-face">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={withV2(activeProduct.frontImage)}
-                        alt={`${activeProduct.name} ${activeProduct.colorName}`}
-                        className="kp-3d-front-img"
+                        src={primaryGalleryItem.src}
+                        alt={`${activeProduct.name} ${activeProduct.colorName} — ${primaryGalleryItem.label}`}
+                        className={`kp-3d-front-img ${
+                          primaryGalleryItem.kind === "photo" ? "is-photo" : ""
+                        }`}
                         draggable={false}
                       />
                     </div>
 
-                    {/* Flipped Back Face: Crisp 2-Photo Detail Card + Woven KingPlus Crest */}
+                    {/* Flipped Back Face: Macro Detail Card + Woven KingPlus Crest */}
                     <div className="kp-3d-face kp-3d-back">
                       <div className="kp-back-grid">
                         <div className="kp-back-tile">
@@ -1017,6 +1299,37 @@ export function StorefrontClient({
                   </div>
                 </div>
 
+                {/* 3 Clickable Gallery Thumbnails (together with Primary = full 4-image set) */}
+                <div
+                  className="kp-gallery-thumbs"
+                  role="group"
+                  aria-label="Product gallery views"
+                >
+                  {secondaryGalleryItems.map((item) => (
+                    <button
+                      key={`${activeProduct.id}-gal-${item.label}`}
+                      type="button"
+                      className={`kp-gallery-thumb ${
+                        item.kind === "photo" ? "is-photo" : ""
+                      }`}
+                      onClick={() => {
+                        setSelectedGalleryIdx(item.idx);
+                        setIsFlipped(false);
+                        setDragTiltX(0);
+                        setDragTiltY(0);
+                      }}
+                      aria-label={`View ${item.label} angle`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.src}
+                        alt={`${activeProduct.colorName} ${item.label} view`}
+                      />
+                      <span className="kp-gallery-thumb-label">{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+
                 <button
                   id="toggle-3d-flip-btn"
                   type="button"
@@ -1029,8 +1342,8 @@ export function StorefrontClient({
                   <Rotate3d size={14} />
                   <span>
                     {isFlipped
-                      ? "Details · Tap for Front"
-                      : "Front · Drag or Tap for Details"}
+                      ? `Fabric Spec · Tap for ${primaryGalleryItem.label}`
+                      : `${primaryGalleryItem.label} · Drag or Tap for Fabric Spec`}
                   </span>
                 </button>
               </div>
@@ -1090,11 +1403,7 @@ export function StorefrontClient({
             <aside className="kp-detail-panel">
               <div className="kp-detail-top">
                 <span>{activeProduct.colorName}</span>
-                <span>
-                  {activeSalePct > 0
-                    ? `Sale · Save ${activeSalePct}%`
-                    : activeProduct.badge || "In Stock"}
-                </span>
+                <span>{activeProduct.badge || "In Stock"}</span>
               </div>
 
               <h2 className="kp-detail-title">{activeProduct.name}</h2>
@@ -1106,20 +1415,6 @@ export function StorefrontClient({
                 <span className="kp-price-main">
                   {formatPrice(activeProduct.pricePkr, settings.currency)}
                 </span>
-                {activeProduct.comparePricePkr &&
-                  activeProduct.comparePricePkr > activeProduct.pricePkr && (
-                    <>
-                      <span className="kp-price-compare">
-                        {formatPrice(
-                          activeProduct.comparePricePkr,
-                          settings.currency
-                        )}
-                      </span>
-                      <span className="kp-sale-inline">
-                        -{activeSalePct}% Sale
-                      </span>
-                    </>
-                  )}
               </div>
 
               <p className="kp-detail-desc">{activeProduct.description}</p>
@@ -1150,7 +1445,10 @@ export function StorefrontClient({
                         selectedSize === sz ? "is-active" : ""
                       }`}
                       disabled={qty <= 0}
-                      onClick={() => setSelectedSize(sz)}
+                      onClick={() => {
+                        setSelectedSize(sz);
+                        setProductQty((prev) => Math.max(1, Math.min(qty, prev)));
+                      }}
                     >
                       {sz}
                     </button>
@@ -1168,6 +1466,38 @@ export function StorefrontClient({
                   : "Out of stock"}
               </div>
 
+              {/* Quantity Selector */}
+              <div className="kp-qty-row">
+                <span className="kp-section-label">Quantity</span>
+                <div className="kp-qty-picker" role="group" aria-label="Select quantity">
+                  <button
+                    id="detail-qty-minus"
+                    type="button"
+                    aria-label="Decrease quantity"
+                    disabled={productQty <= 1 || activeStockForSize <= 0}
+                    onClick={() => setProductQty((q) => Math.max(1, q - 1))}
+                  >
+                    <Minus size={14} />
+                  </button>
+                  <span id="detail-qty-value" className="kp-qty-value">
+                    {activeStockForSize > 0 ? productQty : 0}
+                  </span>
+                  <button
+                    id="detail-qty-plus"
+                    type="button"
+                    aria-label="Increase quantity"
+                    disabled={
+                      activeStockForSize <= 0 || productQty >= activeStockForSize
+                    }
+                    onClick={() =>
+                      setProductQty((q) => Math.min(activeStockForSize, q + 1))
+                    }
+                  >
+                    <Plus size={14} />
+                  </button>
+                </div>
+              </div>
+
               <button
                 id="add-to-bag-btn"
                 className="kp-btn-primary"
@@ -1178,7 +1508,7 @@ export function StorefrontClient({
                 <span>
                   {activeStockForSize > 0
                     ? `Add to bag — ${formatPrice(
-                        activeProduct.pricePkr,
+                        activeProduct.pricePkr * productQty,
                         settings.currency
                       )}`
                     : "Out of stock"}
@@ -1714,7 +2044,7 @@ export function StorefrontClient({
               }}
             >
               <h3 style={{ fontFamily: "var(--font-serif)", fontSize: 28 }}>
-                Henley Size Guide
+                Size Guide
               </h3>
               <button
                 className="kp-icon-btn"

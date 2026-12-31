@@ -334,6 +334,8 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
     const [rows] = await pool.query<RowDataPacket[]>(sql);
     return rows.map(mapProductRow).map((p) => ({
       ...p,
+      comparePricePkr: null,
+      badge: p.badge?.toLowerCase() === "sale" ? null : p.badge,
       fabricGsm: p.fabricGsm.replace(/\b\d+\s*GSM\s*/gi, "").trim() || "Premium Fabric",
       description: p.description.replace(/\b\d+\s*GSM\s*/gi, "").trim(),
       composition: p.id.startsWith("kp-irish-")
@@ -358,6 +360,8 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
     .filter((p) => (includeInactive ? true : p.active))
     .map((p) => ({
       ...p,
+      comparePricePkr: null,
+      badge: p.badge?.toLowerCase() === "sale" ? null : p.badge,
       fabricGsm: p.fabricGsm.replace(/\b\d+\s*GSM\s*/gi, "").trim() || "Premium Fabric",
       description: p.description.replace(/\b\d+\s*GSM\s*/gi, "").trim(),
       composition: p.id.startsWith("kp-irish-")
@@ -543,9 +547,10 @@ export async function getSettings(): Promise<StoreSettings> {
 
 export async function getPublicSettings(): Promise<PublicSettings> {
   const s = await getSettings();
-  const cleanAnnouncement = s.announcementText.includes("GSM")
-    ? DEFAULT_SETTINGS.announcementText
-    : s.announcementText;
+  const cleanAnnouncement =
+    s.announcementText.includes("GSM") || s.announcementText.includes("SALE UP TO")
+      ? DEFAULT_SETTINGS.announcementText
+      : s.announcementText;
   return {
     brandName: s.brandName,
     tagline: s.tagline,
