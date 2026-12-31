@@ -120,12 +120,8 @@ export function AngledRackHero({
               .reverse()
               .map(({ product, depth, idx }) => {
                 const isFront = depth === 0;
-                // Smooth diagonal recede behind the active garment along the angled rod
-                const txPct = depth * 12.2; // right shift along angled rod
-                const tyPct = depth * 1.15; // slight downward drop following rod angle
-                const scale = Math.max(0.68, 1 - depth * 0.048);
                 const zIndex = MAX_DEPTH - depth;
-                const opacity = depth === 0 ? 1 : Math.max(0.72, 1 - depth * 0.045);
+                const opacity = depth === 0 ? 1 : Math.max(0.76, 1 - depth * 0.04);
 
                 const backSrc = isFront ? activeBackUrl : null;
                 const showBack = isFront && isBackHover && Boolean(backSrc);
@@ -139,7 +135,7 @@ export function AngledRackHero({
                       {
                         zIndex,
                         opacity,
-                        transform: `translate3d(${txPct}%, ${tyPct}%, 0) scale(${scale})`,
+                        "--d": depth,
                       } as React.CSSProperties
                     }
                     onMouseEnter={() => {
