@@ -3352,3 +3352,253 @@ body,
   }
 }
 
+/* =====================================================================
+   Subtle Strikethrough Compare Prices (No red Sale badge)
+   ===================================================================== */
+
+.kp-hangtag-old {
+  display: block;
+  font-size: 7.5px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  text-decoration: line-through;
+  line-height: 1.1;
+  margin-top: 1px;
+}
+
+.kp-hanger-compare {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  text-decoration: line-through;
+  margin-left: 6px;
+}
+
+/* =====================================================================
+   Thermal Henley Mix & Match Bundle Selector (Single / 3 / 6 / 9-Pack)
+   ===================================================================== */
+
+.kp-bundle-wrap {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.kp-bundle-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  gap: 8px;
+}
+
+.kp-bundle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.kp-bundle-card {
+  position: relative;
+  text-align: left;
+  padding: 12px 11px 10px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border-hairline);
+  background: var(--bg-card);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: border-color 0.25s ease, transform 0.25s var(--ease-spring),
+    box-shadow 0.25s ease, background 0.25s ease;
+}
+
+.kp-bundle-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.kp-bundle-card.is-active {
+  border-color: var(--ink-primary);
+  box-shadow: 0 0 0 1px var(--ink-primary), 0 10px 22px -14px rgba(23, 22, 20, 0.28);
+  background: var(--bg-highlight);
+}
+
+.kp-bundle-tag {
+  position: absolute;
+  top: -8px;
+  right: 8px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--ink-primary);
+  color: var(--ink-inverse);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.kp-bundle-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.kp-bundle-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.kp-bundle-per {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--accent-olive);
+  white-space: nowrap;
+}
+
+.kp-bundle-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.kp-bundle-price {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  letter-spacing: -0.01em;
+}
+
+.kp-bundle-old {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  text-decoration: line-through;
+}
+
+.kp-bundle-free {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--status-delivered);
+  margin-top: 2px;
+}
+
+.kp-bundle-ship-note {
+  font-size: 9.5px;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+/* Mix & Match Color + Size Slot Picker */
+.kp-bundle-slots {
+  margin-top: 12px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-studio);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 224px;
+  overflow-y: auto;
+}
+
+.kp-bundle-slot-row {
+  display: grid;
+  grid-template-columns: 20px 10px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 7px;
+}
+
+.kp-bundle-slot-num {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.kp-bundle-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(23, 22, 20, 0.22);
+}
+
+.kp-bundle-select {
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--ink-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  outline: none;
+  min-width: 0;
+}
+
+.kp-bundle-select:focus {
+  border-color: var(--ink-primary);
+}
+
+.kp-cart-savings-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--status-delivered);
+  margin-bottom: 6px;
+}
+
+.kp-cart-upsell {
+  font-size: 11.5px;
+  color: var(--accent-olive);
+  margin-bottom: 10px;
+  line-height: 1.4;
+}
+
+[data-theme="dark"] .kp-bundle-card {
+  background: #1a1815;
+  border-color: rgba(244, 241, 234, 0.14);
+}
+
+[data-theme="dark"] .kp-bundle-card.is-active {
+  background: #23201c;
+  border-color: #f4f1ea;
+  box-shadow: 0 0 0 1px #f4f1ea;
+}
+
+[data-theme="dark"] .kp-bundle-slots {
+  background: #12110f;
+  border-color: rgba(244, 241, 234, 0.12);
+}
+
+[data-theme="dark"] .kp-bundle-select {
+  background: #1a1815;
+  color: #f4f1ea;
+  border-color: rgba(244, 241, 234, 0.2);
+}
+
+[data-theme="dark"] .kp-bundle-free,
+[data-theme="dark"] .kp-cart-savings-row {
+  color: #86efac;
+}
+
+[data-theme="dark"] .kp-bundle-per,
+[data-theme="dark"] .kp-cart-upsell {
+  color: #c3dc82;
+}
+
+[data-theme="dark"] .kp-hangtag-old {
+  color: #6b645a;
+}
+
+[data-theme="dark"] .kp-bundle-dot {
+  border-color: rgba(244, 241, 234, 0.3);
+}
+
+

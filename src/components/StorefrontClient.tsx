@@ -36,6 +36,11 @@ import { formatPrice, formatWhatsAppNumber } from "@/lib/format";
 import { generateEventId, getMetaCookies, trackPixelEvent } from "@/lib/pixel";
 import { ConfettiBurst } from "@/components/ConfettiBurst";
 import { TryLookHero, type TryLookItem } from "@/components/TryLookHero";
+import {
+  computeCartSummary,
+  isThermalProductId,
+  THERMAL_BUNDLES,
+} from "@/lib/bundles";
 
 interface StorefrontClientProps {
   initialProducts: Product[];
@@ -54,6 +59,10 @@ export function StorefrontClient({
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const [selectedSize, setSelectedSize] = useState<GarmentSize>("M");
   const [productQty, setProductQty] = useState<number>(1);
+  const [selectedBundleQty, setSelectedBundleQty] = useState<1 | 3 | 6 | 9>(3);
+  const [bundleSlots, setBundleSlots] = useState<
+    { productId: string; size: GarmentSize }[]
+  >([]);
   const [selectedGalleryIdx, setSelectedGalleryIdx] = useState<number>(0);
   const [missingBackIds, setMissingBackIds] = useState<Record<string, boolean>>({});
   const [confettiKey, setConfettiKey] = useState<number>(0);
@@ -211,24 +220,63 @@ export function StorefrontClient({
     [selectedSize]
   );
 
+  const thermalProducts = useMemo(
+    () => products.filter((p) => isThermalProductId(p.id)),
+    [products]
+  );
+
+  function buildBundleSlots(
+    leadProductId: string,
+    qty: 1 | 3 | 6 | 9,
+    defaultSize: GarmentSize
+  ): { productId: string; size: GarmentSize }[] {
+    if (!thermalProducts.length) return [];
+    const leadIdx = Math.max(
+      0,
+      thermalProducts.findIndex((p) => p.id === leadProductId)
+    );
+    return Array.from({ length: qty }, (_, i) => {
+      const prod = thermalProducts[(leadIdx + i) % thermalProducts.length];
+      const size =
+        (prod.stock[defaultSize] || 0) > 0
+          ? defaultSize
+          : GARMENT_SIZES.find((s) => (prod.stock[s] || 0) > 0) || defaultSize;
+      return { productId: prod.id, size };
+    });
+  }
+
+  useEffect(() => {
+    if (activeProduct && isThermalProductId(activeProduct.id)) {
+      setBundleSlots(
+        buildBundleSlots(activeProduct.id, selectedBundleQty, selectedSize)
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeProduct?.id, selectedBundleQty, thermalProducts.length]);
+
   const bagCount = useMemo(
     () => cart.reduce((sum, item) => sum + item.quantity, 0),
     [cart]
   );
 
-  const subtotal = useMemo(
-    () => cart.reduce((sum, item) => sum + item.unitPricePkr * item.quantity, 0),
-    [cart]
+  const cartSummary = useMemo(
+    () =>
+      computeCartSummary(
+        cart,
+        settings.shippingFlatPkr,
+        settings.freeShippingThresholdPkr
+      ),
+    [cart, settings.shippingFlatPkr, settings.freeShippingThresholdPkr]
   );
 
-  const shippingFee =
-    subtotal === 0
-      ? 0
-      : subtotal >= settings.freeShippingThresholdPkr
-      ? 0
-      : settings.shippingFlatPkr;
-
-  const grandTotal = subtotal + shippingFee;
+  const {
+    rawSubtotal,
+    thermalQty: cartThermalQty,
+    bundleDiscount,
+    subtotal,
+    shippingFee,
+    grandTotal,
+  } = cartSummary;
 
   function triggerCelebration(originY = 0.42) {
     setConfettiOriginY(originY);
@@ -359,6 +407,79 @@ export function StorefrontClient({
         value: subtotal + activeProduct.pricePkr * qtyToAdd,
         content_ids: [activeProduct.id],
         num_items: bagCount + qtyToAdd,
+      });
+    }
+  }
+
+  function handleAddBundleToBag(openCheckoutImmediately = false) {
+    if (!activeProduct || !isThermalProductId(activeProduct.id)) {
+      handleAddToBag(openCheckoutImmediately);
+      return;
+    }
+    const chosenBundle =
+      THERMAL_BUNDLES.find((b) => b.qty === selectedBundleQty) || THERMAL_BUNDLES[0];
+    if (selectedBundleQty === 1) {
+      handleAddToBag(openCheckoutImmediately);
+      return;
+    }
+
+    const validSlots = bundleSlots.length === selectedBundleQty
+      ? bundleSlots
+      : buildBundleSlots(activeProduct.id, selectedBundleQty, selectedSize);
+
+    setCart((prev) => {
+      const next = [...prev];
+      for (const slot of validSlots) {
+        const prod = products.find((p) => p.id === slot.productId);
+        if (!prod) continue;
+        const avail = prod.stock[slot.size] || 0;
+        if (avail <= 0) continue;
+        const idx = next.findIndex(
+          (item) => item.productId === prod.id && item.size === slot.size
+        );
+        if (idx >= 0) {
+          next[idx] = {
+            ...next[idx],
+            quantity: Math.min(avail, next[idx].quantity + 1),
+          };
+        } else {
+          next.push({
+            productId: prod.id,
+            slug: prod.slug,
+            name: prod.name,
+            colorName: prod.colorName,
+            colorHex: prod.colorHex,
+            size: slot.size,
+            quantity: 1,
+            unitPricePkr: prod.pricePkr,
+            frontImage: prod.frontImage,
+          });
+        }
+      }
+      return next;
+    });
+
+    trackPixelEvent("AddToCart", {
+      currency: settings.currency || "PKR",
+      value: chosenBundle.totalPkr,
+      content_ids: validSlots.map((s) => s.productId),
+      content_name: `Thermal Henley ${chosenBundle.title}`,
+      content_type: "product",
+      num_items: chosenBundle.qty,
+    });
+
+    triggerCelebration(0.36);
+
+    setCheckoutError(null);
+    setCheckoutStep(openCheckoutImmediately ? "checkout" : "bag");
+    setBagOpen(true);
+
+    if (openCheckoutImmediately) {
+      trackPixelEvent("InitiateCheckout", {
+        currency: settings.currency || "PKR",
+        value: subtotal + chosenBundle.totalPkr,
+        content_ids: validSlots.map((s) => s.productId),
+        num_items: bagCount + chosenBundle.qty,
       });
     }
   }
@@ -999,6 +1120,15 @@ export function StorefrontClient({
                                   <span className="kp-hangtag-price">
                                     {formatPrice(product.pricePkr, settings.currency)}
                                   </span>
+                                  {product.comparePricePkr &&
+                                    product.comparePricePkr > product.pricePkr && (
+                                      <span className="kp-hangtag-old">
+                                        {formatPrice(
+                                          product.comparePricePkr,
+                                          settings.currency
+                                        )}
+                                      </span>
+                                    )}
                                 </div>
                               </div>
 
@@ -1012,6 +1142,15 @@ export function StorefrontClient({
                                 </div>
                                 <div className="kp-hanger-badge">
                                   {formatPrice(product.pricePkr, settings.currency)}
+                                  {product.comparePricePkr &&
+                                    product.comparePricePkr > product.pricePkr && (
+                                      <span className="kp-hanger-compare">
+                                        {formatPrice(
+                                          product.comparePricePkr,
+                                          settings.currency
+                                        )}
+                                      </span>
+                                    )}
                                 </div>
                               </div>
                             </button>
@@ -1303,6 +1442,12 @@ export function StorefrontClient({
                 <span className="kp-price-main">
                   {formatPrice(activeProduct.pricePkr, settings.currency)}
                 </span>
+                {activeProduct.comparePricePkr &&
+                  activeProduct.comparePricePkr > activeProduct.pricePkr && (
+                    <span className="kp-price-compare">
+                      {formatPrice(activeProduct.comparePricePkr, settings.currency)}
+                    </span>
+                  )}
               </div>
 
               <p className="kp-detail-desc">{activeProduct.description}</p>
@@ -1336,6 +1481,13 @@ export function StorefrontClient({
                       onClick={() => {
                         setSelectedSize(sz);
                         setProductQty((prev) => Math.max(1, Math.min(qty, prev)));
+                        if (isThermalProductId(activeProduct.id)) {
+                          setBundleSlots((slots) =>
+                            slots.map((slot, idx) =>
+                              idx === 0 ? { ...slot, size: sz } : slot
+                            )
+                          );
+                        }
                       }}
                     >
                       {sz}
@@ -1354,63 +1506,230 @@ export function StorefrontClient({
                   : "Out of stock"}
               </div>
 
-              {/* Quantity Selector */}
-              <div className="kp-qty-row">
-                <span className="kp-section-label">Quantity</span>
-                <div className="kp-qty-picker" role="group" aria-label="Select quantity">
-                  <button
-                    id="detail-qty-minus"
-                    type="button"
-                    aria-label="Decrease quantity"
-                    disabled={productQty <= 1 || activeStockForSize <= 0}
-                    onClick={() => setProductQty((q) => Math.max(1, q - 1))}
-                  >
-                    <Minus size={14} />
-                  </button>
-                  <span id="detail-qty-value" className="kp-qty-value">
-                    {activeStockForSize > 0 ? productQty : 0}
-                  </span>
-                  <button
-                    id="detail-qty-plus"
-                    type="button"
-                    aria-label="Increase quantity"
-                    disabled={
-                      activeStockForSize <= 0 || productQty >= activeStockForSize
-                    }
-                    onClick={() =>
-                      setProductQty((q) => Math.min(activeStockForSize, q + 1))
-                    }
-                  >
-                    <Plus size={14} />
-                  </button>
-                </div>
-              </div>
+              {isThermalProductId(activeProduct.id) ? (
+                <>
+                  {/* Psychological Mix & Match Bundle Selector (Single / 3 / 6 / 9-Pack) */}
+                  <div className="kp-bundle-wrap">
+                    <div className="kp-bundle-head">
+                      <span className="kp-section-label">Choose Pack &amp; Save</span>
+                      <span style={{ fontSize: 10.5, color: "var(--ink-muted)" }}>
+                        Mix &amp; match colors
+                      </span>
+                    </div>
 
-              <button
-                id="add-to-bag-btn"
-                className="kp-btn-primary"
-                disabled={activeStockForSize <= 0}
-                onClick={() => handleAddToBag(false)}
-              >
-                <ShoppingBag size={16} />
-                <span>
-                  {activeStockForSize > 0
-                    ? `Add to bag — ${formatPrice(
-                        activeProduct.pricePkr * productQty,
-                        settings.currency
-                      )}`
-                    : "Out of stock"}
-                </span>
-              </button>
+                    <div
+                      className="kp-bundle-grid"
+                      role="radiogroup"
+                      aria-label="Thermal Henley bundle options"
+                    >
+                      {THERMAL_BUNDLES.map((b) => {
+                        const isActive = selectedBundleQty === b.qty;
+                        return (
+                          <button
+                            key={b.qty}
+                            id={`bundle-pack-${b.qty}`}
+                            type="button"
+                            role="radio"
+                            aria-checked={isActive}
+                            className={`kp-bundle-card ${isActive ? "is-active" : ""}`}
+                            onClick={() => setSelectedBundleQty(b.qty)}
+                          >
+                            {b.tag && <span className="kp-bundle-tag">{b.tag}</span>}
+                            <div className="kp-bundle-title-row">
+                              <span className="kp-bundle-title">{b.title}</span>
+                              <span className="kp-bundle-per">
+                                {formatPrice(b.perPiecePkr, settings.currency)}/pc
+                              </span>
+                            </div>
+                            <div className="kp-bundle-price-row">
+                              <span className="kp-bundle-price">
+                                {formatPrice(b.totalPkr, settings.currency)}
+                              </span>
+                              <span className="kp-bundle-old">
+                                {formatPrice(b.compareTotalPkr, settings.currency)}
+                              </span>
+                            </div>
+                            {b.freeDelivery ? (
+                              <span className="kp-bundle-free">
+                                Free Delivery All Over PK
+                              </span>
+                            ) : (
+                              <span className="kp-bundle-ship-note">
+                                + Rs. {settings.shippingFlatPkr} delivery
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
 
-              <button
-                id="buy-now-cod-btn"
-                className="kp-btn-secondary"
-                disabled={activeStockForSize <= 0}
-                onClick={() => handleAddToBag(true)}
-              >
-                <span>Order Now · Cash on Delivery</span>
-              </button>
+                    {selectedBundleQty > 1 && bundleSlots.length > 0 && (
+                      <div className="kp-bundle-slots" aria-label="Mix and match bundle items">
+                        {bundleSlots.map((slot, idx) => {
+                          const slotProd =
+                            thermalProducts.find((p) => p.id === slot.productId) ||
+                            activeProduct;
+                          return (
+                            <div className="kp-bundle-slot-row" key={`slot-${idx}`}>
+                              <span className="kp-bundle-slot-num">#{idx + 1}</span>
+                              <span
+                                className="kp-bundle-dot"
+                                style={{ backgroundColor: slotProd.colorHex }}
+                              />
+                              <select
+                                className="kp-bundle-select"
+                                aria-label={`Color for shirt ${idx + 1}`}
+                                value={slot.productId}
+                                onChange={(e) => {
+                                  const nextId = e.target.value;
+                                  setBundleSlots((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx ? { ...item, productId: nextId } : item
+                                    )
+                                  );
+                                }}
+                              >
+                                {thermalProducts.map((tp) => (
+                                  <option key={tp.id} value={tp.id}>
+                                    {tp.colorName}
+                                  </option>
+                                ))}
+                              </select>
+                              <select
+                                className="kp-bundle-select"
+                                aria-label={`Size for shirt ${idx + 1}`}
+                                value={slot.size}
+                                onChange={(e) => {
+                                  const nextSz = e.target.value as GarmentSize;
+                                  setBundleSlots((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx ? { ...item, size: nextSz } : item
+                                    )
+                                  );
+                                }}
+                              >
+                                {GARMENT_SIZES.map((sz) => (
+                                  <option
+                                    key={sz}
+                                    value={sz}
+                                    disabled={(slotProd.stock[sz] || 0) <= 0}
+                                  >
+                                    {sz}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {(() => {
+                    const activeBundle =
+                      THERMAL_BUNDLES.find((b) => b.qty === selectedBundleQty) ||
+                      THERMAL_BUNDLES[0];
+                    return (
+                      <>
+                        <button
+                          id="add-to-bag-btn"
+                          className="kp-btn-primary"
+                          disabled={activeStockForSize <= 0 && selectedBundleQty === 1}
+                          onClick={() => handleAddBundleToBag(false)}
+                        >
+                          <ShoppingBag size={16} />
+                          <span>
+                            {selectedBundleQty === 1
+                              ? activeStockForSize > 0
+                                ? `Add to bag — ${formatPrice(
+                                    activeProduct.pricePkr,
+                                    settings.currency
+                                  )}`
+                                : "Out of stock"
+                              : `Add ${activeBundle.title} — ${formatPrice(
+                                  activeBundle.totalPkr,
+                                  settings.currency
+                                )}`}
+                          </span>
+                        </button>
+
+                        <button
+                          id="buy-now-cod-btn"
+                          className="kp-btn-secondary"
+                          disabled={activeStockForSize <= 0 && selectedBundleQty === 1}
+                          onClick={() => handleAddBundleToBag(true)}
+                        >
+                          <span>
+                            {selectedBundleQty === 1
+                              ? "Order Now · Cash on Delivery"
+                              : `Order ${activeBundle.title} · Free Delivery COD`}
+                          </span>
+                        </button>
+                      </>
+                    );
+                  })()}
+                </>
+              ) : (
+                <>
+                  {/* Quantity Selector (Irish Fabric Shirts) */}
+                  <div className="kp-qty-row">
+                    <span className="kp-section-label">Quantity</span>
+                    <div className="kp-qty-picker" role="group" aria-label="Select quantity">
+                      <button
+                        id="detail-qty-minus"
+                        type="button"
+                        aria-label="Decrease quantity"
+                        disabled={productQty <= 1 || activeStockForSize <= 0}
+                        onClick={() => setProductQty((q) => Math.max(1, q - 1))}
+                      >
+                        <Minus size={14} />
+                      </button>
+                      <span id="detail-qty-value" className="kp-qty-value">
+                        {activeStockForSize > 0 ? productQty : 0}
+                      </span>
+                      <button
+                        id="detail-qty-plus"
+                        type="button"
+                        aria-label="Increase quantity"
+                        disabled={
+                          activeStockForSize <= 0 || productQty >= activeStockForSize
+                        }
+                        onClick={() =>
+                          setProductQty((q) => Math.min(activeStockForSize, q + 1))
+                        }
+                      >
+                        <Plus size={14} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    id="add-to-bag-btn"
+                    className="kp-btn-primary"
+                    disabled={activeStockForSize <= 0}
+                    onClick={() => handleAddToBag(false)}
+                  >
+                    <ShoppingBag size={16} />
+                    <span>
+                      {activeStockForSize > 0
+                        ? `Add to bag — ${formatPrice(
+                            activeProduct.pricePkr * productQty,
+                            settings.currency
+                          )}`
+                        : "Out of stock"}
+                    </span>
+                  </button>
+
+                  <button
+                    id="buy-now-cod-btn"
+                    className="kp-btn-secondary"
+                    disabled={activeStockForSize <= 0}
+                    onClick={() => handleAddToBag(true)}
+                  >
+                    <span>Order Now · Cash on Delivery</span>
+                  </button>
+                </>
+              )}
 
               <div className="kp-trust-mini">
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
@@ -1654,8 +1973,24 @@ export function StorefrontClient({
                       }}
                     >
                       <span>Subtotal</span>
-                      <span>{formatPrice(subtotal, settings.currency)}</span>
+                      <span>{formatPrice(rawSubtotal, settings.currency)}</span>
                     </div>
+                    {bundleDiscount > 0 && (
+                      <div className="kp-cart-savings-row">
+                        <span>
+                          Bundle Savings (
+                          {cartThermalQty >= 9
+                            ? "9-Pack"
+                            : cartThermalQty >= 6
+                            ? "6-Pack"
+                            : "3-Pack"}
+                          )
+                        </span>
+                        <span>
+                          -{formatPrice(bundleDiscount, settings.currency)}
+                        </span>
+                      </div>
+                    )}
                     <div
                       style={{
                         display: "flex",
@@ -1672,21 +2007,23 @@ export function StorefrontClient({
                           : formatPrice(shippingFee, settings.currency)}
                       </span>
                     </div>
-                    {shippingFee > 0 && (
-                      <div
-                        style={{
-                          fontSize: 11.5,
-                          color: "var(--accent-olive)",
-                          marginBottom: 12,
-                        }}
-                      >
-                        Add{" "}
-                        {formatPrice(
-                          settings.freeShippingThresholdPkr - subtotal,
-                          settings.currency
-                        )}{" "}
-                        more for FREE delivery all over Pakistan.
+                    {cartThermalQty > 0 && cartThermalQty < 3 ? (
+                      <div className="kp-cart-upsell">
+                        Add {3 - cartThermalQty} more Thermal Henley
+                        {3 - cartThermalQty > 1 ? "s" : ""} for the 3-Pack
+                        (Rs. 5,000) &amp; FREE delivery!
                       </div>
+                    ) : (
+                      shippingFee > 0 && (
+                        <div className="kp-cart-upsell">
+                          Add{" "}
+                          {formatPrice(
+                            settings.freeShippingThresholdPkr - subtotal,
+                            settings.currency
+                          )}{" "}
+                          more for FREE delivery all over Pakistan.
+                        </div>
+                      )
                     )}
                     <div
                       style={{

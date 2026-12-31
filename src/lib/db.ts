@@ -3,6 +3,12 @@ import path from "path";
 import crypto from "crypto";
 import mysql, { type Pool, type RowDataPacket } from "mysql2/promise";
 import { DEFAULT_SETTINGS, IRISH_SEED_PRODUCTS, SEED_PRODUCTS } from "./seed";
+import {
+  computeCartSummary,
+  isThermalProductId,
+  THERMAL_COMPARE_PRICE,
+  THERMAL_SINGLE_PRICE,
+} from "./bundles";
 import type {
   CartItem,
   GarmentSize,
@@ -328,13 +334,21 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
       }
     }
 
+    // Migrate legacy pre-bundle Thermal Henley prices (2850/2950 -> 1750 / compare 2000)
+    await pool.query(
+      "UPDATE kp_products SET price_pkr = ?, compare_price_pkr = ? WHERE id LIKE 'kp-henley-%' AND price_pkr IN (2850, 2950)",
+      [THERMAL_SINGLE_PRICE, THERMAL_COMPARE_PRICE]
+    );
+
     const sql = includeInactive
       ? "SELECT * FROM kp_products ORDER BY sort_order ASC, created_at ASC"
       : "SELECT * FROM kp_products WHERE active = 1 ORDER BY sort_order ASC, created_at ASC";
     const [rows] = await pool.query<RowDataPacket[]>(sql);
     return rows.map(mapProductRow).map((p) => ({
       ...p,
-      comparePricePkr: null,
+      comparePricePkr: isThermalProductId(p.id)
+        ? THERMAL_COMPARE_PRICE
+        : null,
       badge: p.badge?.toLowerCase() === "sale" ? null : p.badge,
       fabricGsm: p.fabricGsm.replace(/\b\d+\s*GSM\s*/gi, "").trim() || "Premium Fabric",
       description: p.description.replace(/\b\d+\s*GSM\s*/gi, "").trim(),
@@ -345,6 +359,7 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
   }
 
   const store = await readLocalStore();
+  let didMutate = false;
   const hasIrish = store.products.some((p) => p.id.startsWith("kp-irish-"));
   if (!hasIrish) {
     store.products = [
@@ -353,6 +368,20 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
         p.id.startsWith("kp-henley-") ? { ...p, sortOrder: p.sortOrder + 6 } : p
       ),
     ];
+    didMutate = true;
+  }
+  store.products = store.products.map((p) => {
+    if (isThermalProductId(p.id) && (p.pricePkr === 2850 || p.pricePkr === 2950)) {
+      didMutate = true;
+      return {
+        ...p,
+        pricePkr: THERMAL_SINGLE_PRICE,
+        comparePricePkr: THERMAL_COMPARE_PRICE,
+      };
+    }
+    return p;
+  });
+  if (didMutate) {
     await writeLocalStore(store);
   }
 
@@ -360,7 +389,9 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
     .filter((p) => (includeInactive ? true : p.active))
     .map((p) => ({
       ...p,
-      comparePricePkr: null,
+      comparePricePkr: isThermalProductId(p.id)
+        ? THERMAL_COMPARE_PRICE
+        : null,
       badge: p.badge?.toLowerCase() === "sale" ? null : p.badge,
       fabricGsm: p.fabricGsm.replace(/\b\d+\s*GSM\s*/gi, "").trim() || "Premium Fabric",
       description: p.description.replace(/\b\d+\s*GSM\s*/gi, "").trim(),
@@ -661,11 +692,14 @@ export async function createOrder(input: {
         });
       }
 
-      const shippingPkr =
-        subtotal >= settings.freeShippingThresholdPkr
-          ? 0
-          : settings.shippingFlatPkr;
-      const totalPkr = subtotal + shippingPkr;
+      const mysqlSummary = computeCartSummary(
+        verifiedItems,
+        settings.shippingFlatPkr,
+        settings.freeShippingThresholdPkr
+      );
+      subtotal = mysqlSummary.subtotal;
+      const shippingPkr = mysqlSummary.shippingFee;
+      const totalPkr = mysqlSummary.grandTotal;
       const orderCode = `KP-${Math.floor(1000 + Math.random() * 9000)}-${crypto
         .randomBytes(1)
         .toString("hex")
@@ -757,9 +791,14 @@ export async function createOrder(input: {
     });
   }
 
-  const shippingPkr =
-    subtotal >= settings.freeShippingThresholdPkr ? 0 : settings.shippingFlatPkr;
-  const totalPkr = subtotal + shippingPkr;
+  const jsonSummary = computeCartSummary(
+    verifiedItems,
+    settings.shippingFlatPkr,
+    settings.freeShippingThresholdPkr
+  );
+  subtotal = jsonSummary.subtotal;
+  const shippingPkr = jsonSummary.shippingFee;
+  const totalPkr = jsonSummary.grandTotal;
   const seq = store.nextOrderSeq || 1001;
   store.nextOrderSeq = seq + 1;
   const orderCode = `KP-${seq}`;
