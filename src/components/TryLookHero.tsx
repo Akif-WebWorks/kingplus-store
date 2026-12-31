@@ -142,7 +142,7 @@ export function TryLookHero({ items, onSelectProduct }: TryLookHeroProps) {
         <h1 className="kp-rw-title">Try the Look.</h1>
         <p className="kp-rw-sub">
           Three signature collections, styled for everyday Pakistan. Drag or tap
-          a look to inspect all four angles.
+          a look to inspect every studio angle.
         </p>
       </div>
 

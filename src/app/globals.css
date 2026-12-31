@@ -1305,7 +1305,7 @@ img {
   box-shadow: var(--shadow-garment-focus);
 }
 
-/* 3-up Gallery Thumbnails directly below the 1 primary stage image (4 images total) */
+/* Gallery Thumbnails directly below the 1 primary stage image */
 .kp-gallery-thumbs {
   width: min(88vw, 336px);
   max-width: 100%;
@@ -1313,6 +1313,16 @@ img {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin-top: 2px;
+}
+
+.kp-gallery-thumbs.is-two {
+  width: min(68vw, 224px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.kp-gallery-thumbs.is-one {
+  width: min(44vw, 112px);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .kp-gallery-thumb {
@@ -2363,6 +2373,12 @@ img {
     width: 100%;
     max-width: 310px;
     gap: 8px;
+  }
+  .kp-gallery-thumbs.is-two {
+    max-width: 210px;
+  }
+  .kp-gallery-thumbs.is-one {
+    max-width: 105px;
   }
   .kp-rack-section {
     padding: 14px 0 22px;

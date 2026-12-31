@@ -554,43 +554,22 @@ export function StorefrontClient({
     return null;
   }
 
-  function getPlacketImage(prod: Product): string {
-    if (prod.detailImage.includes("-detail.jpg")) {
-      return withV2(prod.detailImage.replace("-detail.jpg", "-placket.jpg"));
-    }
-    return withV2(prod.detailImage);
-  }
-
-  function getSecondaryDetailImage(prod: Product): string {
-    return withV2(prod.detailImage);
-  }
-
   function getGalleryImages(
     prod: Product
   ): { src: string; label: string; kind: "garment" | "photo" }[] {
     const front = withV2(prod.frontImage);
-    const back = getBackImage(prod) || withV2(prod.detailImage);
-    const side = getSideImage(prod) || getPlacketImage(prod);
+    const back = getBackImage(prod);
+    const side = getSideImage(prod);
     const model = getModelImage(prod);
 
-    const fourth = model
-      ? { src: model, label: "Model", kind: "photo" as const }
-      : { src: getPlacketImage(prod), label: "Collar", kind: "photo" as const };
-
-    return [
+    const items: { src: string; label: string; kind: "garment" | "photo" }[] = [
       { src: front, label: "Front", kind: "garment" },
-      {
-        src: back,
-        label: "Back",
-        kind: back.endsWith(".png") || back.includes(".png?") ? "garment" : "photo",
-      },
-      {
-        src: side,
-        label: "Side",
-        kind: side.endsWith(".png") || side.includes(".png?") ? "garment" : "photo",
-      },
-      fourth,
     ];
+    if (back) items.push({ src: back, label: "Back", kind: "garment" });
+    if (side) items.push({ src: side, label: "Side", kind: "garment" });
+    if (model) items.push({ src: model, label: "Model", kind: "photo" });
+
+    return items;
   }
 
   const collectionGroups = useMemo(() => {
@@ -1190,9 +1169,15 @@ export function StorefrontClient({
                   </div>
                 </div>
 
-                {/* 3 Clickable Gallery Thumbnails (together with Primary = full 4-image set) */}
+                {/* Clickable Gallery Thumbnails (together with Primary = all studio views) */}
                 <div
-                  className="kp-gallery-thumbs"
+                  className={`kp-gallery-thumbs ${
+                    secondaryGalleryItems.length === 2
+                      ? "is-two"
+                      : secondaryGalleryItems.length === 1
+                      ? "is-one"
+                      : ""
+                  }`}
                   role="group"
                   aria-label="Product gallery views"
                 >
