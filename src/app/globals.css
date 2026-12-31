@@ -1201,21 +1201,20 @@ img {
   pointer-events: none;
 }
 
-/* Flipped Back Face: Real Macro Waffle Knit + Woven Garment Spec Label */
+/* Flipped Back Face: Real Back View Garment (Borderless, matches Front) */
 .kp-3d-back {
   transform: rotateY(180deg);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  background: var(--bg-card);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-garment-focus);
-  padding: 20px;
-  justify-content: space-between;
-  align-items: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.2s ease, visibility 0.2s ease;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
 }
 
 .kp-3d-card.is-flipped .kp-3d-back,

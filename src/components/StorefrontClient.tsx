@@ -1168,57 +1168,24 @@ export function StorefrontClient({
                       />
                     </div>
 
-                    {/* Flipped Back Face: Macro Detail Card + Woven KingPlus Crest */}
+                    {/* Flipped Back Face: Real Back View Garment (No macro spec card) */}
                     <div className="kp-3d-face kp-3d-back">
-                      <div className="kp-back-grid">
-                        <div className="kp-back-tile">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={getPlacketImage(activeProduct)}
-                            alt={
-                              isIrishProduct(activeProduct)
-                                ? `${activeProduct.colorName} mandarin band collar detail`
-                                : `${activeProduct.colorName} collar and 3-button placket detail`
-                            }
-                            draggable={false}
-                            onError={(e) => {
-                              e.currentTarget.src = withV2(activeProduct.detailImage);
-                            }}
-                          />
-                          <span className="kp-macro-label">
-                            {isIrishProduct(activeProduct)
-                              ? "Band Collar · No Pocket"
-                              : "Collar & Placket"}
-                          </span>
-                        </div>
-                        <div className="kp-back-tile">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={getSecondaryDetailImage(activeProduct)}
-                            alt={`${activeProduct.colorName} fabric texture detail`}
-                            draggable={false}
-                          />
-                          <span className="kp-macro-label">
-                            {isIrishProduct(activeProduct)
-                              ? "Irish Slub Fabric"
-                              : "Heavyweight Waffle Knit"}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="kp-woven-tag">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={withV2("/images/kingplus-logo.png")}
-                          alt={settings.brandName}
-                          className="kp-woven-crest"
-                        />
-                        <div className="kp-woven-specs">
-                          {activeProduct.composition} · {activeProduct.fitNote}
-                          <br />
-                          Size {selectedSize}: Length {activeSizeRow.lengthIn}&quot; ·
-                          Chest {activeSizeRow.chestIn}&quot; · Armhole {activeSizeRow.armholeIn}&quot;
-                        </div>
-                      </div>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={
+                          primaryGalleryItem.label === "Back"
+                            ? withV2(activeProduct.frontImage)
+                            : getBackImage(activeProduct) ||
+                              withV2(activeProduct.frontImage)
+                        }
+                        alt={
+                          primaryGalleryItem.label === "Back"
+                            ? `${activeProduct.name} ${activeProduct.colorName} front view`
+                            : `${activeProduct.name} ${activeProduct.colorName} back view`
+                        }
+                        className="kp-3d-front-img"
+                        draggable={false}
+                      />
                     </div>
                   </div>
                 </div>
@@ -1265,9 +1232,13 @@ export function StorefrontClient({
                 >
                   <Rotate3d size={14} />
                   <span>
-                    {isFlipped
-                      ? `Fabric Spec · Tap for ${primaryGalleryItem.label}`
-                      : `${primaryGalleryItem.label} · Drag or Tap for Fabric Spec`}
+                    {primaryGalleryItem.label === "Back"
+                      ? isFlipped
+                        ? "Front View · Tap for Back View"
+                        : "Back · Drag or Tap for Front View"
+                      : isFlipped
+                      ? `Back View · Tap for ${primaryGalleryItem.label}`
+                      : `${primaryGalleryItem.label} · Drag or Tap for Back View`}
                   </span>
                 </button>
               </div>
