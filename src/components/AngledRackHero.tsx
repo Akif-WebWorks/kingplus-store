@@ -479,9 +479,13 @@ export function AngledRackHero({
             </button>
           </div>
 
-          {activeIsThermal && (
+          {activeIsThermal ? (
             <div className="kp-ar-bundle-note">
               3-Pack Rs. 3,499 · 6-Pack Rs. 5,999 Free Delivery
+            </div>
+          ) : (
+            <div className="kp-ar-bundle-note">
+              3-Pack Rs. 5,100 · 6-Pack Rs. 9,000 (Rs. 1,500/pc) Free Delivery
             </div>
           )}
         </div>

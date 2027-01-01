@@ -5,6 +5,9 @@ import mysql, { type Pool, type RowDataPacket } from "mysql2/promise";
 import { DEFAULT_SETTINGS, IRISH_SEED_PRODUCTS, SEED_PRODUCTS } from "./seed";
 import {
   computeCartSummary,
+  IRISH_COMPARE_PRICE,
+  IRISH_SINGLE_PRICE,
+  isIrishProductId,
   isThermalProductId,
   THERMAL_COMPARE_PRICE,
   THERMAL_SINGLE_PRICE,
@@ -371,6 +374,11 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
       "UPDATE kp_products SET price_pkr = ?, compare_price_pkr = ? WHERE id LIKE 'kp-henley-%' AND price_pkr IN (2850, 2950, 1750)",
       [THERMAL_SINGLE_PRICE, THERMAL_COMPARE_PRICE]
     );
+    // Migrate legacy Irish Fabric Shirt prices (3250/3350 -> 1850 / compare 2000)
+    await pool.query(
+      "UPDATE kp_products SET price_pkr = ?, compare_price_pkr = ? WHERE id LIKE 'kp-irish-%' AND price_pkr IN (3250, 3350)",
+      [IRISH_SINGLE_PRICE, IRISH_COMPARE_PRICE]
+    );
 
     const sql = includeInactive
       ? "SELECT * FROM kp_products ORDER BY sort_order ASC, created_at ASC"
@@ -380,7 +388,9 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
       ...p,
       comparePricePkr: isThermalProductId(p.id)
         ? THERMAL_COMPARE_PRICE
-        : null,
+        : isIrishProductId(p.id)
+        ? IRISH_COMPARE_PRICE
+        : p.comparePricePkr,
       badge: p.badge?.toLowerCase() === "sale" ? null : p.badge,
       fabricGsm: p.fabricGsm.replace(/\b\d+\s*GSM\s*/gi, "").trim() || "Premium Fabric",
       description: p.description.replace(/\b\d+\s*GSM\s*/gi, "").trim(),
@@ -420,6 +430,17 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
         comparePricePkr: THERMAL_COMPARE_PRICE,
       };
     }
+    if (
+      isIrishProductId(p.id) &&
+      (p.pricePkr === 3250 || p.pricePkr === 3350)
+    ) {
+      didMutate = true;
+      return {
+        ...p,
+        pricePkr: IRISH_SINGLE_PRICE,
+        comparePricePkr: IRISH_COMPARE_PRICE,
+      };
+    }
     return p;
   });
   if (didMutate) {
@@ -432,7 +453,9 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
       ...p,
       comparePricePkr: isThermalProductId(p.id)
         ? THERMAL_COMPARE_PRICE
-        : null,
+        : isIrishProductId(p.id)
+        ? IRISH_COMPARE_PRICE
+        : p.comparePricePkr,
       badge: p.badge?.toLowerCase() === "sale" ? null : p.badge,
       fabricGsm: p.fabricGsm.replace(/\b\d+\s*GSM\s*/gi, "").trim() || "Premium Fabric",
       description: p.description.replace(/\b\d+\s*GSM\s*/gi, "").trim(),

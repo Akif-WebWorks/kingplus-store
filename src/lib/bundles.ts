@@ -3,7 +3,10 @@ import type { CartItem } from "./types";
 export const THERMAL_SINGLE_PRICE = 1250;
 export const THERMAL_COMPARE_PRICE = 2000;
 
-export interface ThermalBundleOption {
+export const IRISH_SINGLE_PRICE = 1850;
+export const IRISH_COMPARE_PRICE = 2000;
+
+export interface BundleOption {
   qty: 1 | 3 | 6;
   title: string;
   tag: string | null;
@@ -14,7 +17,9 @@ export interface ThermalBundleOption {
   freeDelivery: boolean;
 }
 
-export const THERMAL_BUNDLES: ThermalBundleOption[] = [
+export type ThermalBundleOption = BundleOption;
+
+export const THERMAL_BUNDLES: BundleOption[] = [
   {
     qty: 1,
     title: "Single",
@@ -47,8 +52,53 @@ export const THERMAL_BUNDLES: ThermalBundleOption[] = [
   },
 ];
 
+export const IRISH_BUNDLES: BundleOption[] = [
+  {
+    qty: 1,
+    title: "Single",
+    tag: null,
+    totalPkr: 1850,
+    compareTotalPkr: 2000,
+    perPiecePkr: 1850,
+    bundleDiscountPkr: 0,
+    freeDelivery: false,
+  },
+  {
+    qty: 3,
+    title: "3-Pack",
+    tag: "Most Popular",
+    totalPkr: 5100,
+    compareTotalPkr: 6000,
+    perPiecePkr: 1700,
+    bundleDiscountPkr: 450,
+    freeDelivery: true,
+  },
+  {
+    qty: 6,
+    title: "6-Pack",
+    tag: "Best Value",
+    totalPkr: 9000,
+    compareTotalPkr: 12000,
+    perPiecePkr: 1500,
+    bundleDiscountPkr: 2100,
+    freeDelivery: true,
+  },
+];
+
 export function isThermalProductId(productId: string): boolean {
   return productId.startsWith("kp-henley-");
+}
+
+export function isIrishProductId(productId: string): boolean {
+  return productId.startsWith("kp-irish-");
+}
+
+export function hasBundlePricing(productId: string): boolean {
+  return isThermalProductId(productId) || isIrishProductId(productId);
+}
+
+export function getBundlesForProductId(productId: string): BundleOption[] {
+  return isIrishProductId(productId) ? IRISH_BUNDLES : THERMAL_BUNDLES;
 }
 
 /**
@@ -71,6 +121,26 @@ export function computeThermalBundleDiscount(thermalQty: number): number {
   return discount;
 }
 
+/**
+ * Computes the automatic Irish Fabric Shirt bundle discount separately
+ * so Irish & Thermal packs never mix.
+ */
+export function computeIrishBundleDiscount(irishQty: number): number {
+  let remaining = Math.max(0, Math.floor(irishQty));
+  let discount = 0;
+
+  while (remaining >= 6) {
+    discount += 2100;
+    remaining -= 6;
+  }
+  if (remaining >= 3) {
+    discount += 450;
+    remaining -= 3;
+  }
+
+  return discount;
+}
+
 export function computeCartSummary(
   items: Pick<CartItem, "productId" | "unitPricePkr" | "quantity">[],
   shippingFlatPkr: number,
@@ -78,6 +148,7 @@ export function computeCartSummary(
 ): {
   rawSubtotal: number;
   thermalQty: number;
+  irishQty: number;
   bundleDiscount: number;
   subtotal: number;
   shippingFee: number;
@@ -85,15 +156,20 @@ export function computeCartSummary(
 } {
   let rawSubtotal = 0;
   let thermalQty = 0;
+  let irishQty = 0;
 
   for (const item of items) {
     rawSubtotal += item.unitPricePkr * item.quantity;
     if (isThermalProductId(item.productId)) {
       thermalQty += item.quantity;
+    } else if (isIrishProductId(item.productId)) {
+      irishQty += item.quantity;
     }
   }
 
-  const bundleDiscount = computeThermalBundleDiscount(thermalQty);
+  const bundleDiscount =
+    computeThermalBundleDiscount(thermalQty) +
+    computeIrishBundleDiscount(irishQty);
   const subtotal = Math.max(0, rawSubtotal - bundleDiscount);
   const shippingFee =
     subtotal === 0
@@ -105,6 +181,7 @@ export function computeCartSummary(
   return {
     rawSubtotal,
     thermalQty,
+    irishQty,
     bundleDiscount,
     subtotal,
     shippingFee,

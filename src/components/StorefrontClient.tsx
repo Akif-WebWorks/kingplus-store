@@ -42,8 +42,10 @@ import { ReviewsSection } from "@/components/ReviewsSection";
 import { SiteFooter } from "@/components/SiteFooter";
 import {
   computeCartSummary,
+  getBundlesForProductId,
+  hasBundlePricing,
+  isIrishProductId,
   isThermalProductId,
-  THERMAL_BUNDLES,
 } from "@/lib/bundles";
 
 export type CollectionFilter = "all" | "irish" | "thermal";
@@ -265,18 +267,28 @@ export function StorefrontClient({
     [products]
   );
 
+  const irishProducts = useMemo(
+    () => products.filter((p) => isIrishProductId(p.id)),
+    [products]
+  );
+
+  const activeBundlePool = activeProduct && isIrishProductId(activeProduct.id)
+    ? irishProducts
+    : thermalProducts;
+
   function buildBundleSlots(
     leadProductId: string,
     qty: 1 | 3 | 6,
     defaultSize: GarmentSize
   ): { productId: string; size: GarmentSize }[] {
-    if (!thermalProducts.length) return [];
+    const pool = isIrishProductId(leadProductId) ? irishProducts : thermalProducts;
+    if (!pool.length) return [];
     const leadIdx = Math.max(
       0,
-      thermalProducts.findIndex((p) => p.id === leadProductId)
+      pool.findIndex((p) => p.id === leadProductId)
     );
     return Array.from({ length: qty }, (_, i) => {
-      const prod = thermalProducts[(leadIdx + i) % thermalProducts.length];
+      const prod = pool[(leadIdx + i) % pool.length];
       const size =
         (prod.stock[defaultSize] || 0) > 0
           ? defaultSize
@@ -286,13 +298,13 @@ export function StorefrontClient({
   }
 
   useEffect(() => {
-    if (activeProduct && isThermalProductId(activeProduct.id)) {
+    if (activeProduct && hasBundlePricing(activeProduct.id)) {
       setBundleSlots(
         buildBundleSlots(activeProduct.id, selectedBundleQty, selectedSize)
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeProduct?.id, selectedBundleQty, thermalProducts.length]);
+  }, [activeProduct?.id, selectedBundleQty, thermalProducts.length, irishProducts.length]);
 
   const bagCount = useMemo(
     () => cart.reduce((sum, item) => sum + item.quantity, 0),
@@ -452,12 +464,13 @@ export function StorefrontClient({
   }
 
   function handleAddBundleToBag(openCheckoutImmediately = false) {
-    if (!activeProduct || !isThermalProductId(activeProduct.id)) {
+    if (!activeProduct || !hasBundlePricing(activeProduct.id)) {
       handleAddToBag(openCheckoutImmediately);
       return;
     }
+    const bundleList = getBundlesForProductId(activeProduct.id);
     const chosenBundle =
-      THERMAL_BUNDLES.find((b) => b.qty === selectedBundleQty) || THERMAL_BUNDLES[0];
+      bundleList.find((b) => b.qty === selectedBundleQty) || bundleList[0];
     if (selectedBundleQty === 1) {
       handleAddToBag(openCheckoutImmediately);
       return;
@@ -788,7 +801,10 @@ export function StorefrontClient({
   function scrollCollectionRack(groupKey: string, delta: number) {
     const el = rackRefs.current[groupKey];
     if (!el) return;
-    el.scrollBy({ left: delta * 260, behavior: "smooth" });
+    const stepPx = Math.max(260, Math.round(el.clientWidth * 0.65));
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    const target = Math.max(0, Math.min(maxScroll, el.scrollLeft + delta * stepPx));
+    el.scrollTo({ left: target, behavior: "smooth" });
   }
 
   function handleCollectionRackScroll(groupKey: string, count: number) {
@@ -1186,10 +1202,16 @@ export function StorefrontClient({
                                     </span>
                                   )}
                               </div>
-                              {isThermalProductId(product.id) && (
+                              {isThermalProductId(product.id) ? (
                                 <div className="kp-col-card-bundle-hint">
                                   3-Pack Rs. 3,499 · 6-Pack Rs. 5,999 Free Delivery
                                 </div>
+                              ) : (
+                                isIrishProductId(product.id) && (
+                                  <div className="kp-col-card-bundle-hint">
+                                    3-Pack Rs. 5,100 · 6-Pack Rs. 9,000 Free Delivery
+                                  </div>
+                                )
                               )}
                             </div>
                           </button>
@@ -1683,7 +1705,7 @@ export function StorefrontClient({
                       onClick={() => {
                         setSelectedSize(sz);
                         setProductQty((prev) => Math.max(1, Math.min(qty, prev)));
-                        if (isThermalProductId(activeProduct.id)) {
+                        if (hasBundlePricing(activeProduct.id)) {
                           setBundleSlots((slots) =>
                             slots.map((slot, idx) =>
                               idx === 0 ? { ...slot, size: sz } : slot
@@ -1708,178 +1730,177 @@ export function StorefrontClient({
                   : "Out of stock"}
               </div>
 
-              {isThermalProductId(activeProduct.id) ? (
-                <>
-                  {/* Psychological Mix & Match Bundle Selector (Single / 3 / 6-Pack) */}
-                  <div className="kp-bundle-wrap">
-                    <div className="kp-bundle-head">
-                      <span className="kp-section-label">Choose Pack &amp; Save</span>
-                      <span style={{ fontSize: 10.5, color: "var(--ink-muted)" }}>
-                        Mix &amp; match colors
-                      </span>
-                    </div>
+              {hasBundlePricing(activeProduct.id) ? (
+                (() => {
+                  const categoryBundles = getBundlesForProductId(activeProduct.id);
+                  const activeBundle =
+                    categoryBundles.find((b) => b.qty === selectedBundleQty) ||
+                    categoryBundles[0];
+                  return (
+                    <>
+                      {/* Psychological Mix & Match Bundle Selector (Single / 3 / 6-Pack) */}
+                      <div className="kp-bundle-wrap">
+                        <div className="kp-bundle-head">
+                          <span className="kp-section-label">Choose Pack &amp; Save</span>
+                          <span style={{ fontSize: 10.5, color: "var(--ink-muted)" }}>
+                            Mix &amp; match colors
+                          </span>
+                        </div>
 
-                    <div
-                      className="kp-bundle-grid"
-                      role="radiogroup"
-                      aria-label="Thermal Henley bundle options"
-                    >
-                      {THERMAL_BUNDLES.map((b) => {
-                        const isActive = selectedBundleQty === b.qty;
-                        return (
-                          <button
-                            key={b.qty}
-                            id={`bundle-pack-${b.qty}`}
-                            type="button"
-                            role="radio"
-                            aria-checked={isActive}
-                            className={`kp-bundle-card ${isActive ? "is-active" : ""}`}
-                            onClick={() => setSelectedBundleQty(b.qty)}
-                          >
-                            <div className="kp-bundle-left">
-                              <div className="kp-bundle-title-row">
-                                <span className="kp-bundle-title">{b.title}</span>
-                                {b.tag && (
-                                  <span className="kp-bundle-tag">{b.tag}</span>
-                                )}
-                              </div>
-                              {b.freeDelivery ? (
-                                <span className="kp-bundle-free">
-                                  Free Delivery · All Pakistan
-                                </span>
-                              ) : (
-                                <span className="kp-bundle-ship-note">
-                                  + Rs. {settings.shippingFlatPkr} delivery
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="kp-bundle-right">
-                              <div className="kp-bundle-price-row">
-                                <span className="kp-bundle-old">
-                                  {formatPrice(b.compareTotalPkr, settings.currency)}
-                                </span>
-                                <span className="kp-bundle-price">
-                                  {formatPrice(b.totalPkr, settings.currency)}
-                                </span>
-                              </div>
-                              <span className="kp-bundle-per">
-                                {formatPrice(b.perPiecePkr, settings.currency)}/pc
-                              </span>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {selectedBundleQty > 1 && bundleSlots.length > 0 && (
-                      <div className="kp-bundle-slots" aria-label="Mix and match bundle items">
-                        {bundleSlots.map((slot, idx) => {
-                          const slotProd =
-                            thermalProducts.find((p) => p.id === slot.productId) ||
-                            activeProduct;
-                          return (
-                            <div className="kp-bundle-slot-row" key={`slot-${idx}`}>
-                              <span className="kp-bundle-slot-num">#{idx + 1}</span>
-                              <span
-                                className="kp-bundle-dot"
-                                style={{ backgroundColor: slotProd.colorHex }}
-                              />
-                              <select
-                                className="kp-bundle-select"
-                                aria-label={`Color for shirt ${idx + 1}`}
-                                value={slot.productId}
-                                onChange={(e) => {
-                                  const nextId = e.target.value;
-                                  setBundleSlots((prev) =>
-                                    prev.map((item, i) =>
-                                      i === idx ? { ...item, productId: nextId } : item
-                                    )
-                                  );
-                                }}
+                        <div
+                          className="kp-bundle-grid"
+                          role="radiogroup"
+                          aria-label={`${activeProduct.name} bundle options`}
+                        >
+                          {categoryBundles.map((b) => {
+                            const isActive = selectedBundleQty === b.qty;
+                            return (
+                              <button
+                                key={b.qty}
+                                id={`bundle-pack-${b.qty}`}
+                                type="button"
+                                role="radio"
+                                aria-checked={isActive}
+                                className={`kp-bundle-card ${isActive ? "is-active" : ""}`}
+                                onClick={() => setSelectedBundleQty(b.qty)}
                               >
-                                {thermalProducts.map((tp) => (
-                                  <option key={tp.id} value={tp.id}>
-                                    {tp.colorName}
-                                  </option>
-                                ))}
-                              </select>
-                              <select
-                                className="kp-bundle-select"
-                                aria-label={`Size for shirt ${idx + 1}`}
-                                value={slot.size}
-                                onChange={(e) => {
-                                  const nextSz = e.target.value as GarmentSize;
-                                  setBundleSlots((prev) =>
-                                    prev.map((item, i) =>
-                                      i === idx ? { ...item, size: nextSz } : item
-                                    )
-                                  );
-                                }}
-                              >
-                                {GARMENT_SIZES.map((sz) => (
-                                  <option
-                                    key={sz}
-                                    value={sz}
-                                    disabled={(slotProd.stock[sz] || 0) <= 0}
+                                <div className="kp-bundle-left">
+                                  <div className="kp-bundle-title-row">
+                                    <span className="kp-bundle-title">{b.title}</span>
+                                    {b.tag && (
+                                      <span className="kp-bundle-tag">{b.tag}</span>
+                                    )}
+                                  </div>
+                                  {b.freeDelivery ? (
+                                    <span className="kp-bundle-free">
+                                      Free Delivery · All Pakistan
+                                    </span>
+                                  ) : (
+                                    <span className="kp-bundle-ship-note">
+                                      + Rs. {settings.shippingFlatPkr} delivery
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="kp-bundle-right">
+                                  <div className="kp-bundle-price-row">
+                                    <span className="kp-bundle-old">
+                                      {formatPrice(b.compareTotalPkr, settings.currency)}
+                                    </span>
+                                    <span className="kp-bundle-price">
+                                      {formatPrice(b.totalPkr, settings.currency)}
+                                    </span>
+                                  </div>
+                                  <span className="kp-bundle-per">
+                                    {formatPrice(b.perPiecePkr, settings.currency)}/pc
+                                  </span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {selectedBundleQty > 1 && bundleSlots.length > 0 && (
+                          <div className="kp-bundle-slots" aria-label="Mix and match bundle items">
+                            {bundleSlots.map((slot, idx) => {
+                              const slotProd =
+                                activeBundlePool.find((p) => p.id === slot.productId) ||
+                                activeProduct;
+                              return (
+                                <div className="kp-bundle-slot-row" key={`slot-${idx}`}>
+                                  <span className="kp-bundle-slot-num">#{idx + 1}</span>
+                                  <span
+                                    className="kp-bundle-dot"
+                                    style={{ backgroundColor: slotProd.colorHex }}
+                                  />
+                                  <select
+                                    className="kp-bundle-select"
+                                    aria-label={`Color for shirt ${idx + 1}`}
+                                    value={slot.productId}
+                                    onChange={(e) => {
+                                      const nextId = e.target.value;
+                                      setBundleSlots((prev) =>
+                                        prev.map((item, i) =>
+                                          i === idx ? { ...item, productId: nextId } : item
+                                        )
+                                      );
+                                    }}
                                   >
-                                    {sz}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          );
-                        })}
+                                    {activeBundlePool.map((tp) => (
+                                      <option key={tp.id} value={tp.id}>
+                                        {tp.colorName}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <select
+                                    className="kp-bundle-select"
+                                    aria-label={`Size for shirt ${idx + 1}`}
+                                    value={slot.size}
+                                    onChange={(e) => {
+                                      const nextSz = e.target.value as GarmentSize;
+                                      setBundleSlots((prev) =>
+                                        prev.map((item, i) =>
+                                          i === idx ? { ...item, size: nextSz } : item
+                                        )
+                                      );
+                                    }}
+                                  >
+                                    {GARMENT_SIZES.map((sz) => (
+                                      <option
+                                        key={sz}
+                                        value={sz}
+                                        disabled={(slotProd.stock[sz] || 0) <= 0}
+                                      >
+                                        {sz}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
 
-                  {(() => {
-                    const activeBundle =
-                      THERMAL_BUNDLES.find((b) => b.qty === selectedBundleQty) ||
-                      THERMAL_BUNDLES[0];
-                    return (
-                      <>
-                        <button
-                          id="add-to-bag-btn"
-                          className="kp-btn-primary"
-                          disabled={activeStockForSize <= 0 && selectedBundleQty === 1}
-                          onClick={() => handleAddBundleToBag(false)}
-                        >
-                          <ShoppingBag size={16} />
-                          <span>
-                            {selectedBundleQty === 1
-                              ? activeStockForSize > 0
-                                ? `Add to bag — ${formatPrice(
-                                    activeProduct.pricePkr,
-                                    settings.currency
-                                  )}`
-                                : "Out of stock"
-                              : `Add ${activeBundle.title} — ${formatPrice(
-                                  activeBundle.totalPkr,
+                      <button
+                        id="add-to-bag-btn"
+                        className="kp-btn-primary"
+                        disabled={activeStockForSize <= 0 && selectedBundleQty === 1}
+                        onClick={() => handleAddBundleToBag(false)}
+                      >
+                        <ShoppingBag size={16} />
+                        <span>
+                          {selectedBundleQty === 1
+                            ? activeStockForSize > 0
+                              ? `Add to bag — ${formatPrice(
+                                  activeProduct.pricePkr,
                                   settings.currency
-                                )}`}
-                          </span>
-                        </button>
+                                )}`
+                              : "Out of stock"
+                            : `Add ${activeBundle.title} — ${formatPrice(
+                                activeBundle.totalPkr,
+                                settings.currency
+                              )}`}
+                        </span>
+                      </button>
 
-                        <button
-                          id="buy-now-cod-btn"
-                          className="kp-btn-secondary"
-                          disabled={activeStockForSize <= 0 && selectedBundleQty === 1}
-                          onClick={() => handleAddBundleToBag(true)}
-                        >
-                          <span>
-                            {selectedBundleQty === 1
-                              ? "Order Now · Cash on Delivery"
-                              : activeBundle.freeDelivery
-                              ? `Order ${activeBundle.title} · Free Delivery COD`
-                              : `Order ${activeBundle.title} · Cash on Delivery`}
-                          </span>
-                        </button>
-                      </>
-                    );
-                  })()}
-                </>
+                      <button
+                        id="buy-now-cod-btn"
+                        className="kp-btn-secondary"
+                        disabled={activeStockForSize <= 0 && selectedBundleQty === 1}
+                        onClick={() => handleAddBundleToBag(true)}
+                      >
+                        <span>
+                          {selectedBundleQty === 1
+                            ? "Order Now · Cash on Delivery"
+                            : activeBundle.freeDelivery
+                            ? `Order ${activeBundle.title} · Free Delivery COD`
+                            : `Order ${activeBundle.title} · Cash on Delivery`}
+                        </span>
+                      </button>
+                    </>
+                  );
+                })()
               ) : (
                 <>
                   {/* Quantity Selector (Irish Fabric Shirts) */}
