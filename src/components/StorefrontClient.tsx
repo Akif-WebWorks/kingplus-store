@@ -34,7 +34,7 @@ import {
   type Product,
   type PublicSettings,
 } from "@/lib/types";
-import { formatPrice, formatWhatsAppNumber } from "@/lib/format";
+import { formatPrice, formatWhatsAppNumber, slugify } from "@/lib/format";
 import { generateEventId, getMetaCookies, trackPixelEvent } from "@/lib/pixel";
 import { ConfettiBurst } from "@/components/ConfettiBurst";
 import { AngledRackHero } from "@/components/AngledRackHero";
@@ -55,6 +55,7 @@ interface StorefrontClientProps {
   settings: PublicSettings;
   collectionFilter?: CollectionFilter;
   isCollectionPage?: boolean;
+  initialProductId?: string;
 }
 
 const CART_STORAGE_KEY = "kingplus_cart_v1";
@@ -72,10 +73,17 @@ export function StorefrontClient({
   settings,
   collectionFilter = "all",
   isCollectionPage = false,
+  initialProductId,
 }: StorefrontClientProps) {
+  const initialMatchedIdx = initialProductId
+    ? initialProducts.findIndex((p) => p.id === initialProductId)
+    : -1;
   const [products, setProducts] = useState<Product[]>(initialProducts);
-  const [viewMode, setViewMode] = useState<"rack" | "focus">("rack");
+  const [viewMode, setViewMode] = useState<"rack" | "focus">(
+    initialMatchedIdx >= 0 ? "focus" : "rack"
+  );
   const [activeIndex, setActiveIndex] = useState<number>(() => {
+    if (initialMatchedIdx >= 0) return initialMatchedIdx;
     if (collectionFilter === "irish") {
       const idx = initialProducts.findIndex((p) => matchesIrish(p));
       return idx >= 0 ? idx : 0;
@@ -244,6 +252,38 @@ export function StorefrontClient({
       });
     }
   }, [viewMode, activeProduct, settings.currency]);
+
+  // Sync deep-linked ?color= prop when navigating within the same collection route
+  useEffect(() => {
+    if (!initialProductId) return;
+    const idx = products.findIndex((p) => p.id === initialProductId);
+    if (idx >= 0) {
+      setActiveIndex(idx);
+      setSelectedGalleryIdx(0);
+      setProductQty(1);
+      setIsFlipped(false);
+      setDragTiltY(0);
+      setDragTiltX(0);
+      setViewMode("focus");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialProductId]);
+
+  // Keep ?color= query param aligned with active shirt on collection pages
+  useEffect(() => {
+    if (!isCollectionPage || typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (viewMode === "focus" && activeProduct) {
+      const nextColor = slugify(activeProduct.colorName);
+      if (url.searchParams.get("color") !== nextColor) {
+        url.searchParams.set("color", nextColor);
+        window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      }
+    } else if (url.searchParams.has("color")) {
+      url.searchParams.delete("color");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
+  }, [isCollectionPage, viewMode, activeProduct]);
 
   // Auto-select first available size if current is out of stock
   useEffect(() => {
