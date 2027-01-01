@@ -11,6 +11,7 @@ const patchSchema = z.object({
   colorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   pricePkr: z.number().int().positive().max(500000).optional(),
   comparePricePkr: z.number().int().positive().max(500000).nullable().optional(),
+  costPkr: z.number().int().min(0).max(500000).optional(),
   fabricGsm: z.string().max(64).optional(),
   composition: z.string().max(120).optional(),
   fitNote: z.string().max(120).optional(),

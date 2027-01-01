@@ -14,7 +14,8 @@ const productSchema = z.object({
   colorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   pricePkr: z.number().int().positive().max(500000),
   comparePricePkr: z.number().int().positive().max(500000).nullable().optional(),
-  fabricGsm: z.string().max(64).default("280 GSM Thermal Waffle"),
+  costPkr: z.number().int().min(0).max(500000).optional(),
+  fabricGsm: z.string().max(64).default("Premium Fabric"),
   composition: z.string().max(120).default("100% Combed Cotton"),
   fitNote: z.string().max(120).default("Tailored Regular Fit"),
   description: z.string().min(4).max(2000),
@@ -37,7 +38,12 @@ export async function GET(req: Request) {
     const wantAll = searchParams.get("all") === "1";
     const includeInactive = wantAll && (await isAdminAuthenticated());
     const products = await listProducts(includeInactive);
-    return NextResponse.json({ products });
+    return NextResponse.json(
+      { products },
+      includeInactive
+        ? { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+        : undefined
+    );
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to load products." },
@@ -64,12 +70,13 @@ export async function POST(req: Request) {
     const product = await createProduct({
       slug,
       name: d.name,
-      subtitle: d.subtitle || `${d.colorName} · Waffle Knit`,
+      subtitle: d.subtitle || `${d.colorName} · ${d.collectionName}`,
       collectionName: d.collectionName,
       colorName: d.colorName,
       colorHex: d.colorHex,
       pricePkr: d.pricePkr,
       comparePricePkr: d.comparePricePkr ?? null,
+      costPkr: d.costPkr,
       fabricGsm: d.fabricGsm,
       composition: d.composition,
       fitNote: d.fitNote,

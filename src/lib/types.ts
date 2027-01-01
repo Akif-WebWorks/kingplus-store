@@ -7,6 +7,7 @@ export type OrderStatus =
   | "confirmed"
   | "dispatched"
   | "delivered"
+  | "returned"
   | "cancelled";
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
@@ -14,6 +15,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   confirmed: "Confirmed",
   dispatched: "Dispatched",
   delivered: "Delivered",
+  returned: "Returned (RTO)",
   cancelled: "Cancelled",
 };
 
@@ -27,6 +29,7 @@ export interface Product {
   colorHex: string;
   pricePkr: number;
   comparePricePkr: number | null;
+  costPkr?: number;
   fabricGsm: string;
   composition: string;
   fitNote: string;
@@ -48,6 +51,7 @@ export interface CartItem {
   size: GarmentSize;
   quantity: number;
   unitPricePkr: number;
+  unitCostPkr?: number;
   frontImage: string;
 }
 
@@ -67,8 +71,46 @@ export interface OrderRecord {
   subtotalPkr: number;
   shippingPkr: number;
   totalPkr: number;
+  returnLossPkr?: number | null;
   items: CartItem[];
   metaEventId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CampaignPlatform =
+  | "meta"
+  | "tiktok"
+  | "google"
+  | "influencer"
+  | "other";
+
+export const CAMPAIGN_PLATFORM_LABELS: Record<CampaignPlatform, string> = {
+  meta: "Meta Ads",
+  tiktok: "TikTok Ads",
+  google: "Google Ads",
+  influencer: "Influencer / UGC",
+  other: "Other",
+};
+
+export type CampaignStatus = "active" | "paused" | "ended";
+
+export const CAMPAIGN_STATUS_LABELS: Record<CampaignStatus, string> = {
+  active: "Active",
+  paused: "Paused",
+  ended: "Ended",
+};
+
+export interface CampaignRecord {
+  id: string;
+  name: string;
+  platform: CampaignPlatform;
+  status: CampaignStatus;
+  dailyBudgetPkr: number;
+  spendPkr: number;
+  startDate: string; // YYYY-MM-DD
+  endDate: string | null; // YYYY-MM-DD
+  notes: string | null;
   createdAt: string;
   updatedAt: string;
 }

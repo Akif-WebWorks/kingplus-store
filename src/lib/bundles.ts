@@ -2,9 +2,18 @@ import type { CartItem } from "./types";
 
 export const THERMAL_SINGLE_PRICE = 1250;
 export const THERMAL_COMPARE_PRICE = 2000;
+export const THERMAL_DEFAULT_COST = 600;
 
 export const IRISH_SINGLE_PRICE = 1850;
 export const IRISH_COMPARE_PRICE = 2000;
+export const IRISH_DEFAULT_COST = 1200;
+
+export function getDefaultCostPkr(productId: string, collectionName?: string): number {
+  if (productId.startsWith("kp-irish-") || (collectionName || "").toLowerCase().includes("irish")) {
+    return IRISH_DEFAULT_COST;
+  }
+  return THERMAL_DEFAULT_COST;
+}
 
 export interface BundleOption {
   qty: 1 | 3 | 6;

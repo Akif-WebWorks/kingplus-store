@@ -1,10 +1,12 @@
 import fs from "fs/promises";
+import os from "os";
 import path from "path";
 import crypto from "crypto";
 import mysql, { type Pool, type RowDataPacket } from "mysql2/promise";
 import { DEFAULT_SETTINGS, IRISH_SEED_PRODUCTS, SEED_PRODUCTS } from "./seed";
 import {
   computeCartSummary,
+  getDefaultCostPkr,
   IRISH_COMPARE_PRICE,
   IRISH_SINGLE_PRICE,
   isIrishProductId,
@@ -13,6 +15,9 @@ import {
   THERMAL_SINGLE_PRICE,
 } from "./bundles";
 import type {
+  CampaignPlatform,
+  CampaignRecord,
+  CampaignStatus,
   CartItem,
   GarmentSize,
   OrderRecord,
@@ -25,12 +30,72 @@ import type {
 interface LocalStoreData {
   products: Product[];
   orders: OrderRecord[];
+  campaigns: CampaignRecord[];
   settings: StoreSettings;
   nextOrderSeq: number;
 }
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const DATA_FILE = path.join(DATA_DIR, "store.json");
+const LEGACY_DATA_DIR = path.join(process.cwd(), "data");
+const LEGACY_DATA_FILE = path.join(LEGACY_DATA_DIR, "store.json");
+
+let resolvedDataDir: string | null = null;
+let writeChain: Promise<unknown> = Promise.resolve();
+
+function getCandidateDataDir(): string {
+  if (process.env.DATA_DIR?.trim()) {
+    return process.env.DATA_DIR.trim();
+  }
+  if (process.env.NODE_ENV === "production") {
+    const home = os.homedir();
+    if (home && home !== "/" && home !== process.cwd()) {
+      return path.join(home, ".kingplus-data");
+    }
+  }
+  return LEGACY_DATA_DIR;
+}
+
+async function resolvePersistentDataFile(): Promise<{ dir: string; file: string }> {
+  if (resolvedDataDir) {
+    return { dir: resolvedDataDir, file: path.join(resolvedDataDir, "store.json") };
+  }
+  const preferred = getCandidateDataDir();
+  try {
+    await fs.mkdir(preferred, { recursive: true });
+    // Probe write access once
+    const probe = path.join(preferred, ".write-test");
+    await fs.writeFile(probe, "ok", "utf8");
+    await fs.unlink(probe).catch(() => {});
+    resolvedDataDir = preferred;
+  } catch {
+    await fs.mkdir(LEGACY_DATA_DIR, { recursive: true });
+    resolvedDataDir = LEGACY_DATA_DIR;
+  }
+
+  const targetFile = path.join(resolvedDataDir, "store.json");
+  // One-time migration from legacy process.cwd()/data/store.json if target does not exist yet
+  if (targetFile !== LEGACY_DATA_FILE) {
+    try {
+      await fs.access(targetFile);
+    } catch {
+      try {
+        const legacyRaw = await fs.readFile(LEGACY_DATA_FILE, "utf8");
+        const tmp = `${targetFile}.migrate.tmp`;
+        await fs.writeFile(tmp, legacyRaw, "utf8");
+        await fs.rename(tmp, targetFile);
+      } catch {
+        // No legacy file to migrate
+      }
+    }
+  }
+
+  return { dir: resolvedDataDir, file: targetFile };
+}
+
+function runExclusive<T>(fn: () => Promise<T>): Promise<T> {
+  const next = writeChain.then(fn, fn);
+  writeChain = next.catch(() => {});
+  return next;
+}
 
 let mysqlPool: Pool | null = null;
 let mysqlInitialized = false;
@@ -73,18 +138,24 @@ function parseJsonField<T>(val: unknown, fallback: T): T {
 }
 
 function mapProductRow(row: RowDataPacket): Product {
+  const id = String(row.id);
+  const collectionName = String(row.collection_name || "Thermal Fabric Henley");
   return {
-    id: String(row.id),
+    id,
     slug: String(row.slug),
     name: String(row.name),
     subtitle: String(row.subtitle || ""),
-    collectionName: String(row.collection_name || "Thermal Fabric Henley"),
+    collectionName,
     colorName: String(row.color_name),
     colorHex: String(row.color_hex),
     pricePkr: Number(row.price_pkr),
     comparePricePkr:
       row.compare_price_pkr != null ? Number(row.compare_price_pkr) : null,
-    fabricGsm: String(row.fabric_gsm || "280 GSM Thermal Waffle"),
+    costPkr:
+      row.cost_pkr != null
+        ? Number(row.cost_pkr)
+        : getDefaultCostPkr(id, collectionName),
+    fabricGsm: String(row.fabric_gsm || "Premium Fabric"),
     composition: String(row.composition || "100% Combed Cotton"),
     fitNote: String(row.fit_note || "Tailored Regular Fit"),
     description: String(row.description || ""),
@@ -119,8 +190,33 @@ function mapOrderRow(row: RowDataPacket): OrderRecord {
     subtotalPkr: Number(row.subtotal_pkr),
     shippingPkr: Number(row.shipping_pkr),
     totalPkr: Number(row.total_pkr),
+    returnLossPkr:
+      row.return_loss_pkr != null ? Number(row.return_loss_pkr) : null,
     items: parseJsonField<CartItem[]>(row.items_json, []),
     metaEventId: row.meta_event_id ? String(row.meta_event_id) : null,
+    createdAt: new Date(row.created_at).toISOString(),
+    updatedAt: new Date(row.updated_at).toISOString(),
+  };
+}
+
+function formatDateOnly(val: unknown): string {
+  if (!val) return new Date().toISOString().slice(0, 10);
+  if (val instanceof Date) return val.toISOString().slice(0, 10);
+  const s = String(val);
+  return s.length >= 10 ? s.slice(0, 10) : s;
+}
+
+function mapCampaignRow(row: RowDataPacket): CampaignRecord {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    platform: String(row.platform || "meta") as CampaignPlatform,
+    status: String(row.status || "active") as CampaignStatus,
+    dailyBudgetPkr: Number(row.daily_budget_pkr || 0),
+    spendPkr: Number(row.spend_pkr || 0),
+    startDate: formatDateOnly(row.start_date),
+    endDate: row.end_date ? formatDateOnly(row.end_date) : null,
+    notes: row.notes ? String(row.notes) : null,
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
   };
@@ -201,6 +297,36 @@ async function ensureMysql(): Promise<Pool> {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
   `);
 
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS kp_campaigns (
+      id VARCHAR(64) PRIMARY KEY,
+      name VARCHAR(160) NOT NULL,
+      platform VARCHAR(32) NOT NULL DEFAULT 'meta',
+      status VARCHAR(24) NOT NULL DEFAULT 'active',
+      daily_budget_pkr INT NOT NULL DEFAULT 0,
+      spend_pkr INT NOT NULL DEFAULT 0,
+      start_date DATE NOT NULL,
+      end_date DATE NULL,
+      notes TEXT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_kp_campaigns_status (status),
+      INDEX idx_kp_campaigns_start (start_date DESC)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  `);
+
+  // Non-destructive column migrations for existing Hostinger MySQL tables
+  try {
+    await pool.query("ALTER TABLE kp_products ADD COLUMN cost_pkr INT NULL");
+  } catch {
+    // Column already exists
+  }
+  try {
+    await pool.query("ALTER TABLE kp_orders ADD COLUMN return_loss_pkr INT NULL");
+  } catch {
+    // Column already exists
+  }
+
   // Seed products once if empty
   const [prodCountRows] = await pool.query<RowDataPacket[]>(
     "SELECT COUNT(*) AS cnt FROM kp_products"
@@ -210,9 +336,9 @@ async function ensureMysql(): Promise<Pool> {
       await pool.query(
         `INSERT INTO kp_products (
           id, slug, name, subtitle, collection_name, color_name, color_hex,
-          price_pkr, compare_price_pkr, fabric_gsm, composition, fit_note,
+          price_pkr, compare_price_pkr, cost_pkr, fabric_gsm, composition, fit_note,
           description, front_image, detail_image, badge, stock_json, sort_order, active
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           p.id,
           p.slug,
@@ -223,6 +349,7 @@ async function ensureMysql(): Promise<Pool> {
           p.colorHex,
           p.pricePkr,
           p.comparePricePkr,
+          p.costPkr ?? getDefaultCostPkr(p.id, p.collectionName),
           p.fabricGsm,
           p.composition,
           p.fitNote,
@@ -265,12 +392,14 @@ async function ensureMysql(): Promise<Pool> {
 }
 
 async function readLocalStore(): Promise<LocalStoreData> {
+  const { file } = await resolvePersistentDataFile();
   try {
-    const raw = await fs.readFile(DATA_FILE, "utf8");
-    const parsed = JSON.parse(raw) as LocalStoreData;
+    const raw = await fs.readFile(file, "utf8");
+    const parsed = JSON.parse(raw) as Partial<LocalStoreData>;
     return {
       products: Array.isArray(parsed.products) ? parsed.products : SEED_PRODUCTS,
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+      campaigns: Array.isArray(parsed.campaigns) ? parsed.campaigns : [],
       settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
       nextOrderSeq: Number(parsed.nextOrderSeq || 1001),
     };
@@ -278,6 +407,7 @@ async function readLocalStore(): Promise<LocalStoreData> {
     const initial: LocalStoreData = {
       products: SEED_PRODUCTS,
       orders: [],
+      campaigns: [],
       settings: DEFAULT_SETTINGS,
       nextOrderSeq: 1001,
     };
@@ -287,8 +417,11 @@ async function readLocalStore(): Promise<LocalStoreData> {
 }
 
 async function writeLocalStore(data: LocalStoreData): Promise<void> {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(DATA_FILE, JSON.stringify(data, null, 2), "utf8");
+  const { dir, file } = await resolvePersistentDataFile();
+  await fs.mkdir(dir, { recursive: true });
+  const tmpFile = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  await fs.writeFile(tmpFile, JSON.stringify(data, null, 2), "utf8");
+  await fs.rename(tmpFile, file);
 }
 
 // ------------------------------------------------------------------
@@ -386,6 +519,7 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
     const [rows] = await pool.query<RowDataPacket[]>(sql);
     return rows.map(mapProductRow).map((p) => ({
       ...p,
+      costPkr: p.costPkr ?? getDefaultCostPkr(p.id, p.collectionName),
       comparePricePkr: isThermalProductId(p.id)
         ? THERMAL_COMPARE_PRICE
         : isIrishProductId(p.id)
@@ -400,86 +534,93 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
     }));
   }
 
-  const store = await readLocalStore();
-  let didMutate = false;
-  const hasIrish = store.products.some((p) => p.id.startsWith("kp-irish-"));
-  if (!hasIrish) {
-    store.products = [
-      ...IRISH_SEED_PRODUCTS,
-      ...store.products.map((p) =>
-        p.id.startsWith("kp-henley-") ? { ...p, sortOrder: p.sortOrder + 6 } : p
-      ),
-    ];
-    didMutate = true;
-  }
-  const existingIds = new Set(store.products.map((p) => p.id));
-  const missingSeeds = SEED_PRODUCTS.filter((p) => !existingIds.has(p.id));
-  if (missingSeeds.length > 0) {
-    store.products = [...store.products, ...missingSeeds];
-    didMutate = true;
-  }
-  store.products = store.products.map((p) => {
-    if (
-      isThermalProductId(p.id) &&
-      (p.pricePkr === 2850 || p.pricePkr === 2950 || p.pricePkr === 1750)
-    ) {
+  return runExclusive(async () => {
+    const store = await readLocalStore();
+    let didMutate = false;
+    const hasIrish = store.products.some((p) => p.id.startsWith("kp-irish-"));
+    if (!hasIrish) {
+      store.products = [
+        ...IRISH_SEED_PRODUCTS,
+        ...store.products.map((p) =>
+          p.id.startsWith("kp-henley-") ? { ...p, sortOrder: p.sortOrder + 6 } : p
+        ),
+      ];
       didMutate = true;
-      return {
-        ...p,
-        pricePkr: THERMAL_SINGLE_PRICE,
-        comparePricePkr: THERMAL_COMPARE_PRICE,
-      };
     }
-    if (
-      isIrishProductId(p.id) &&
-      (p.pricePkr === 3250 || p.pricePkr === 3350)
-    ) {
+    const existingIds = new Set(store.products.map((p) => p.id));
+    const missingSeeds = SEED_PRODUCTS.filter((p) => !existingIds.has(p.id));
+    if (missingSeeds.length > 0) {
+      store.products = [...store.products, ...missingSeeds];
       didMutate = true;
-      return {
-        ...p,
-        pricePkr: IRISH_SINGLE_PRICE,
-        comparePricePkr: IRISH_COMPARE_PRICE,
-      };
     }
-    return p;
-  });
-  if (didMutate) {
-    await writeLocalStore(store);
-  }
+    store.products = store.products.map((p) => {
+      if (
+        isThermalProductId(p.id) &&
+        (p.pricePkr === 2850 || p.pricePkr === 2950 || p.pricePkr === 1750)
+      ) {
+        didMutate = true;
+        return {
+          ...p,
+          pricePkr: THERMAL_SINGLE_PRICE,
+          comparePricePkr: THERMAL_COMPARE_PRICE,
+        };
+      }
+      if (
+        isIrishProductId(p.id) &&
+        (p.pricePkr === 3250 || p.pricePkr === 3350)
+      ) {
+        didMutate = true;
+        return {
+          ...p,
+          pricePkr: IRISH_SINGLE_PRICE,
+          comparePricePkr: IRISH_COMPARE_PRICE,
+        };
+      }
+      return p;
+    });
+    if (didMutate) {
+      await writeLocalStore(store);
+    }
 
-  return store.products
-    .filter((p) => (includeInactive ? true : p.active))
-    .map((p) => ({
-      ...p,
-      comparePricePkr: isThermalProductId(p.id)
-        ? THERMAL_COMPARE_PRICE
-        : isIrishProductId(p.id)
-        ? IRISH_COMPARE_PRICE
-        : p.comparePricePkr,
-      badge: p.badge?.toLowerCase() === "sale" ? null : p.badge,
-      fabricGsm: p.fabricGsm.replace(/\b\d+\s*GSM\s*/gi, "").trim() || "Premium Fabric",
-      description: p.description.replace(/\b\d+\s*GSM\s*/gi, "").trim(),
-      composition: p.id.startsWith("kp-irish-")
-        ? "No Front Pocket · Band Collar"
-        : p.composition,
-    }))
-    .sort((a, b) => a.sortOrder - b.sortOrder);
+    return store.products
+      .filter((p) => (includeInactive ? true : p.active))
+      .map((p) => ({
+        ...p,
+        costPkr: p.costPkr ?? getDefaultCostPkr(p.id, p.collectionName),
+        comparePricePkr: isThermalProductId(p.id)
+          ? THERMAL_COMPARE_PRICE
+          : isIrishProductId(p.id)
+          ? IRISH_COMPARE_PRICE
+          : p.comparePricePkr,
+        badge: p.badge?.toLowerCase() === "sale" ? null : p.badge,
+        fabricGsm: p.fabricGsm.replace(/\b\d+\s*GSM\s*/gi, "").trim() || "Premium Fabric",
+        description: p.description.replace(/\b\d+\s*GSM\s*/gi, "").trim(),
+        composition: p.id.startsWith("kp-irish-")
+          ? "No Front Pocket · Band Collar"
+          : p.composition,
+      }))
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+  });
 }
 
 export async function createProduct(
   input: Omit<Product, "id">
 ): Promise<Product> {
   const id = `kp-${crypto.randomBytes(5).toString("hex")}`;
-  const product: Product = { ...input, id };
+  const product: Product = {
+    ...input,
+    costPkr: input.costPkr ?? getDefaultCostPkr(id, input.collectionName),
+    id,
+  };
 
   if (getDbEngine() === "mysql") {
     const pool = await ensureMysql();
     await pool.query(
       `INSERT INTO kp_products (
         id, slug, name, subtitle, collection_name, color_name, color_hex,
-        price_pkr, compare_price_pkr, fabric_gsm, composition, fit_note,
+        price_pkr, compare_price_pkr, cost_pkr, fabric_gsm, composition, fit_note,
         description, front_image, detail_image, badge, stock_json, sort_order, active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         product.id,
         product.slug,
@@ -490,6 +631,7 @@ export async function createProduct(
         product.colorHex,
         product.pricePkr,
         product.comparePricePkr,
+        product.costPkr ?? null,
         product.fabricGsm,
         product.composition,
         product.fitNote,
@@ -505,10 +647,12 @@ export async function createProduct(
     return product;
   }
 
-  const store = await readLocalStore();
-  store.products.push(product);
-  await writeLocalStore(store);
-  return product;
+  return runExclusive(async () => {
+    const store = await readLocalStore();
+    store.products.push(product);
+    await writeLocalStore(store);
+    return product;
+  });
 }
 
 export async function updateProduct(
@@ -526,6 +670,10 @@ export async function updateProduct(
     const next: Product = {
       ...current,
       ...patch,
+      costPkr:
+        patch.costPkr !== undefined
+          ? patch.costPkr
+          : current.costPkr ?? getDefaultCostPkr(current.id, current.collectionName),
       stock: patch.stock ? { ...current.stock, ...patch.stock } : current.stock,
       id: current.id,
     };
@@ -534,7 +682,7 @@ export async function updateProduct(
       `UPDATE kp_products SET
         slug = ?, name = ?, subtitle = ?, collection_name = ?,
         color_name = ?, color_hex = ?, price_pkr = ?, compare_price_pkr = ?,
-        fabric_gsm = ?, composition = ?, fit_note = ?, description = ?,
+        cost_pkr = ?, fabric_gsm = ?, composition = ?, fit_note = ?, description = ?,
         front_image = ?, detail_image = ?, badge = ?, stock_json = ?,
         sort_order = ?, active = ?
       WHERE id = ?`,
@@ -547,6 +695,7 @@ export async function updateProduct(
         next.colorHex,
         next.pricePkr,
         next.comparePricePkr,
+        next.costPkr ?? null,
         next.fabricGsm,
         next.composition,
         next.fitNote,
@@ -563,19 +712,25 @@ export async function updateProduct(
     return next;
   }
 
-  const store = await readLocalStore();
-  const idx = store.products.findIndex((p) => p.id === id);
-  if (idx === -1) return null;
-  const current = store.products[idx];
-  const next: Product = {
-    ...current,
-    ...patch,
-    stock: patch.stock ? { ...current.stock, ...patch.stock } : current.stock,
-    id: current.id,
-  };
-  store.products[idx] = next;
-  await writeLocalStore(store);
-  return next;
+  return runExclusive(async () => {
+    const store = await readLocalStore();
+    const idx = store.products.findIndex((p) => p.id === id);
+    if (idx === -1) return null;
+    const current = store.products[idx];
+    const next: Product = {
+      ...current,
+      ...patch,
+      costPkr:
+        patch.costPkr !== undefined
+          ? patch.costPkr
+          : current.costPkr ?? getDefaultCostPkr(current.id, current.collectionName),
+      stock: patch.stock ? { ...current.stock, ...patch.stock } : current.stock,
+      id: current.id,
+    };
+    store.products[idx] = next;
+    await writeLocalStore(store);
+    return next;
+  });
 }
 
 export async function deleteProduct(id: string): Promise<boolean> {
@@ -588,12 +743,14 @@ export async function deleteProduct(id: string): Promise<boolean> {
     return result.affectedRows > 0;
   }
 
-  const store = await readLocalStore();
-  const prevLen = store.products.length;
-  store.products = store.products.filter((p) => p.id !== id);
-  if (store.products.length === prevLen) return false;
-  await writeLocalStore(store);
-  return true;
+  return runExclusive(async () => {
+    const store = await readLocalStore();
+    const prevLen = store.products.length;
+    store.products = store.products.filter((p) => p.id !== id);
+    if (store.products.length === prevLen) return false;
+    await writeLocalStore(store);
+    return true;
+  });
 }
 
 export async function getSettings(): Promise<StoreSettings> {
@@ -691,10 +848,12 @@ export async function updateSettings(
     return next;
   }
 
-  const store = await readLocalStore();
-  store.settings = next;
-  await writeLocalStore(store);
-  return next;
+  return runExclusive(async () => {
+    const store = await readLocalStore();
+    store.settings = next;
+    await writeLocalStore(store);
+    return next;
+  });
 }
 
 export async function createOrder(input: {
@@ -752,6 +911,7 @@ export async function createOrder(input: {
           size: line.size,
           quantity: line.quantity,
           unitPricePkr: p.pricePkr,
+          unitCostPkr: p.costPkr ?? getDefaultCostPkr(p.id, p.collectionName),
           frontImage: p.frontImage,
         });
       }
@@ -772,9 +932,9 @@ export async function createOrder(input: {
       await conn.query(
         `INSERT INTO kp_orders (
           id, order_code, customer_name, phone, email, city, address, notes,
-          payment_method, status, subtotal_pkr, shipping_pkr, total_pkr,
+          payment_method, status, subtotal_pkr, shipping_pkr, total_pkr, return_loss_pkr,
           items_json, meta_event_id
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'COD', 'pending', ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'COD', 'pending', ?, ?, ?, NULL, ?, ?)`,
         [
           id,
           orderCode,
@@ -810,6 +970,7 @@ export async function createOrder(input: {
           subtotalPkr: subtotal,
           shippingPkr,
           totalPkr,
+          returnLossPkr: null,
           items: verifiedItems,
           metaEventId: input.metaEventId,
           createdAt: now,
@@ -824,81 +985,85 @@ export async function createOrder(input: {
     }
   }
 
-  // JSON fallback engine
-  const store = await readLocalStore();
-  const verifiedItems: CartItem[] = [];
-  let subtotal = 0;
+  // JSON fallback engine (serialized via runExclusive + atomic rename)
+  return runExclusive(async () => {
+    const store = await readLocalStore();
+    const verifiedItems: CartItem[] = [];
+    let subtotal = 0;
 
-  for (const line of input.items) {
-    const p = store.products.find((prod) => prod.id === line.productId && prod.active);
-    if (!p) {
-      return { error: "One of the selected items is no longer available." };
+    for (const line of input.items) {
+      const p = store.products.find((prod) => prod.id === line.productId && prod.active);
+      if (!p) {
+        return { error: "One of the selected items is no longer available." };
+      }
+      const avail = Number(p.stock[line.size] || 0);
+      if (avail < line.quantity) {
+        return {
+          error: `Only ${avail} left for ${p.name} (${p.colorName}, Size ${line.size}).`,
+        };
+      }
+      p.stock[line.size] = avail - line.quantity;
+      subtotal += p.pricePkr * line.quantity;
+      verifiedItems.push({
+        productId: p.id,
+        slug: p.slug,
+        name: p.name,
+        colorName: p.colorName,
+        colorHex: p.colorHex,
+        size: line.size,
+        quantity: line.quantity,
+        unitPricePkr: p.pricePkr,
+        unitCostPkr: p.costPkr ?? getDefaultCostPkr(p.id, p.collectionName),
+        frontImage: p.frontImage,
+      });
     }
-    const avail = Number(p.stock[line.size] || 0);
-    if (avail < line.quantity) {
-      return {
-        error: `Only ${avail} left for ${p.name} (${p.colorName}, Size ${line.size}).`,
-      };
-    }
-    p.stock[line.size] = avail - line.quantity;
-    subtotal += p.pricePkr * line.quantity;
-    verifiedItems.push({
-      productId: p.id,
-      slug: p.slug,
-      name: p.name,
-      colorName: p.colorName,
-      colorHex: p.colorHex,
-      size: line.size,
-      quantity: line.quantity,
-      unitPricePkr: p.pricePkr,
-      frontImage: p.frontImage,
-    });
-  }
 
-  const jsonSummary = computeCartSummary(
-    verifiedItems,
-    settings.shippingFlatPkr,
-    settings.freeShippingThresholdPkr
-  );
-  subtotal = jsonSummary.subtotal;
-  const shippingPkr = jsonSummary.shippingFee;
-  const totalPkr = jsonSummary.grandTotal;
-  const seq = store.nextOrderSeq || 1001;
-  store.nextOrderSeq = seq + 1;
-  const orderCode = `KP-${seq}`;
+    const jsonSummary = computeCartSummary(
+      verifiedItems,
+      settings.shippingFlatPkr,
+      settings.freeShippingThresholdPkr
+    );
+    subtotal = jsonSummary.subtotal;
+    const shippingPkr = jsonSummary.shippingFee;
+    const totalPkr = jsonSummary.grandTotal;
+    const seq = store.nextOrderSeq || 1001;
+    store.nextOrderSeq = seq + 1;
+    const orderCode = `KP-${seq}`;
 
-  const order: OrderRecord = {
-    id,
-    orderCode,
-    customerName: input.customerName,
-    phone: input.phone,
-    email: input.email,
-    city: input.city,
-    address: input.address,
-    notes: input.notes,
-    paymentMethod: "COD",
-    status: "pending",
-    trackingCode: null,
-    courierName: null,
-    subtotalPkr: subtotal,
-    shippingPkr,
-    totalPkr,
-    items: verifiedItems,
-    metaEventId: input.metaEventId,
-    createdAt: now,
-    updatedAt: now,
-  };
+    const order: OrderRecord = {
+      id,
+      orderCode,
+      customerName: input.customerName,
+      phone: input.phone,
+      email: input.email,
+      city: input.city,
+      address: input.address,
+      notes: input.notes,
+      paymentMethod: "COD",
+      status: "pending",
+      trackingCode: null,
+      courierName: null,
+      subtotalPkr: subtotal,
+      shippingPkr,
+      totalPkr,
+      returnLossPkr: null,
+      items: verifiedItems,
+      metaEventId: input.metaEventId,
+      createdAt: now,
+      updatedAt: now,
+    };
 
-  store.orders.unshift(order);
-  await writeLocalStore(store);
-  return { order };
+    store.orders.unshift(order);
+    await writeLocalStore(store);
+    return { order };
+  });
 }
 
 export async function listOrders(): Promise<OrderRecord[]> {
   if (getDbEngine() === "mysql") {
     const pool = await ensureMysql();
     const [rows] = await pool.query<RowDataPacket[]>(
-      "SELECT * FROM kp_orders ORDER BY created_at DESC LIMIT 500"
+      "SELECT * FROM kp_orders ORDER BY created_at DESC LIMIT 1000"
     );
     return rows.map(mapOrderRow);
   }
@@ -932,8 +1097,37 @@ export async function updateOrder(
     trackingCode?: string | null;
     courierName?: string | null;
     notes?: string | null;
+    returnLossPkr?: number | null;
   }
 ): Promise<OrderRecord | null> {
+  const settings = await getSettings();
+
+  const applyPatch = (current: OrderRecord): OrderRecord => {
+    const nextStatus = patch.status ?? current.status;
+    let nextReturnLoss =
+      patch.returnLossPkr !== undefined
+        ? patch.returnLossPkr
+        : current.returnLossPkr ?? null;
+
+    if (nextStatus === "returned" && nextReturnLoss == null) {
+      nextReturnLoss = settings.shippingFlatPkr;
+    } else if (patch.status !== undefined && nextStatus !== "returned") {
+      nextReturnLoss = null;
+    }
+
+    return {
+      ...current,
+      status: nextStatus,
+      trackingCode:
+        patch.trackingCode !== undefined ? patch.trackingCode : current.trackingCode,
+      courierName:
+        patch.courierName !== undefined ? patch.courierName : current.courierName,
+      notes: patch.notes !== undefined ? patch.notes : current.notes,
+      returnLossPkr: nextReturnLoss,
+      updatedAt: new Date().toISOString(),
+    };
+  };
+
   if (getDbEngine() === "mysql") {
     const pool = await ensureMysql();
     const [rows] = await pool.query<RowDataPacket[]>(
@@ -941,39 +1135,199 @@ export async function updateOrder(
       [id]
     );
     if (!rows.length) return null;
-    const current = mapOrderRow(rows[0]);
-    const next: OrderRecord = {
-      ...current,
-      status: patch.status ?? current.status,
-      trackingCode:
-        patch.trackingCode !== undefined ? patch.trackingCode : current.trackingCode,
-      courierName:
-        patch.courierName !== undefined ? patch.courierName : current.courierName,
-      notes: patch.notes !== undefined ? patch.notes : current.notes,
-      updatedAt: new Date().toISOString(),
-    };
+    const next = applyPatch(mapOrderRow(rows[0]));
     await pool.query(
-      `UPDATE kp_orders SET status = ?, tracking_code = ?, courier_name = ?, notes = ? WHERE id = ?`,
-      [next.status, next.trackingCode, next.courierName, next.notes, id]
+      `UPDATE kp_orders SET status = ?, tracking_code = ?, courier_name = ?, notes = ?, return_loss_pkr = ? WHERE id = ?`,
+      [
+        next.status,
+        next.trackingCode,
+        next.courierName,
+        next.notes,
+        next.returnLossPkr ?? null,
+        id,
+      ]
     );
     return next;
   }
 
+  return runExclusive(async () => {
+    const store = await readLocalStore();
+    const idx = store.orders.findIndex((o) => o.id === id);
+    if (idx === -1) return null;
+    const next = applyPatch(store.orders[idx]);
+    store.orders[idx] = next;
+    await writeLocalStore(store);
+    return next;
+  });
+}
+
+export async function deleteOrder(id: string): Promise<boolean> {
+  if (getDbEngine() === "mysql") {
+    const pool = await ensureMysql();
+    const [result] = await pool.query<mysql.ResultSetHeader>(
+      "DELETE FROM kp_orders WHERE id = ?",
+      [id]
+    );
+    return result.affectedRows > 0;
+  }
+
+  return runExclusive(async () => {
+    const store = await readLocalStore();
+    const prevLen = store.orders.length;
+    store.orders = store.orders.filter((o) => o.id !== id);
+    if (store.orders.length === prevLen) return false;
+    await writeLocalStore(store);
+    return true;
+  });
+}
+
+// ------------------------------------------------------------------
+// Marketing Campaigns CRUD
+// ------------------------------------------------------------------
+
+export async function listCampaigns(): Promise<CampaignRecord[]> {
+  if (getDbEngine() === "mysql") {
+    const pool = await ensureMysql();
+    const [rows] = await pool.query<RowDataPacket[]>(
+      "SELECT * FROM kp_campaigns ORDER BY start_date DESC, created_at DESC"
+    );
+    return rows.map(mapCampaignRow);
+  }
+
   const store = await readLocalStore();
-  const idx = store.orders.findIndex((o) => o.id === id);
-  if (idx === -1) return null;
-  const current = store.orders[idx];
-  const next: OrderRecord = {
-    ...current,
-    status: patch.status ?? current.status,
-    trackingCode:
-      patch.trackingCode !== undefined ? patch.trackingCode : current.trackingCode,
-    courierName:
-      patch.courierName !== undefined ? patch.courierName : current.courierName,
-    notes: patch.notes !== undefined ? patch.notes : current.notes,
-    updatedAt: new Date().toISOString(),
+  return [...store.campaigns].sort((a, b) =>
+    (b.startDate || b.createdAt).localeCompare(a.startDate || a.createdAt)
+  );
+}
+
+export async function createCampaign(input: {
+  name: string;
+  platform: CampaignPlatform;
+  status: CampaignStatus;
+  dailyBudgetPkr: number;
+  spendPkr: number;
+  startDate: string;
+  endDate: string | null;
+  notes: string | null;
+}): Promise<CampaignRecord> {
+  const id = `cmp-${crypto.randomBytes(5).toString("hex")}`;
+  const now = new Date().toISOString();
+  const campaign: CampaignRecord = {
+    id,
+    name: input.name,
+    platform: input.platform,
+    status: input.status,
+    dailyBudgetPkr: input.dailyBudgetPkr,
+    spendPkr: input.spendPkr,
+    startDate: input.startDate,
+    endDate: input.endDate,
+    notes: input.notes,
+    createdAt: now,
+    updatedAt: now,
   };
-  store.orders[idx] = next;
-  await writeLocalStore(store);
-  return next;
+
+  if (getDbEngine() === "mysql") {
+    const pool = await ensureMysql();
+    await pool.query(
+      `INSERT INTO kp_campaigns (
+        id, name, platform, status, daily_budget_pkr, spend_pkr, start_date, end_date, notes
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        campaign.id,
+        campaign.name,
+        campaign.platform,
+        campaign.status,
+        campaign.dailyBudgetPkr,
+        campaign.spendPkr,
+        campaign.startDate,
+        campaign.endDate,
+        campaign.notes,
+      ]
+    );
+    return campaign;
+  }
+
+  return runExclusive(async () => {
+    const store = await readLocalStore();
+    store.campaigns.unshift(campaign);
+    await writeLocalStore(store);
+    return campaign;
+  });
+}
+
+export async function updateCampaign(
+  id: string,
+  patch: Partial<Omit<CampaignRecord, "id" | "createdAt" | "updatedAt">>
+): Promise<CampaignRecord | null> {
+  if (getDbEngine() === "mysql") {
+    const pool = await ensureMysql();
+    const [rows] = await pool.query<RowDataPacket[]>(
+      "SELECT * FROM kp_campaigns WHERE id = ? LIMIT 1",
+      [id]
+    );
+    if (!rows.length) return null;
+    const current = mapCampaignRow(rows[0]);
+    const next: CampaignRecord = {
+      ...current,
+      ...patch,
+      id: current.id,
+      createdAt: current.createdAt,
+      updatedAt: new Date().toISOString(),
+    };
+    await pool.query(
+      `UPDATE kp_campaigns SET
+        name = ?, platform = ?, status = ?, daily_budget_pkr = ?, spend_pkr = ?,
+        start_date = ?, end_date = ?, notes = ?
+      WHERE id = ?`,
+      [
+        next.name,
+        next.platform,
+        next.status,
+        next.dailyBudgetPkr,
+        next.spendPkr,
+        next.startDate,
+        next.endDate,
+        next.notes,
+        id,
+      ]
+    );
+    return next;
+  }
+
+  return runExclusive(async () => {
+    const store = await readLocalStore();
+    const idx = store.campaigns.findIndex((c) => c.id === id);
+    if (idx === -1) return null;
+    const current = store.campaigns[idx];
+    const next: CampaignRecord = {
+      ...current,
+      ...patch,
+      id: current.id,
+      createdAt: current.createdAt,
+      updatedAt: new Date().toISOString(),
+    };
+    store.campaigns[idx] = next;
+    await writeLocalStore(store);
+    return next;
+  });
+}
+
+export async function deleteCampaign(id: string): Promise<boolean> {
+  if (getDbEngine() === "mysql") {
+    const pool = await ensureMysql();
+    const [result] = await pool.query<mysql.ResultSetHeader>(
+      "DELETE FROM kp_campaigns WHERE id = ?",
+      [id]
+    );
+    return result.affectedRows > 0;
+  }
+
+  return runExclusive(async () => {
+    const store = await readLocalStore();
+    const prevLen = store.campaigns.length;
+    store.campaigns = store.campaigns.filter((c) => c.id !== id);
+    if (store.campaigns.length === prevLen) return false;
+    await writeLocalStore(store);
+    return true;
+  });
 }

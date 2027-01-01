@@ -26,7 +26,10 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const settings = await getSettings();
-    return NextResponse.json({ settings });
+    return NextResponse.json(
+      { settings },
+      { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+    );
   }
   const settings = await getPublicSettings();
   return NextResponse.json({ settings });

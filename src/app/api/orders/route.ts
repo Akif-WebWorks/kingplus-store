@@ -71,7 +71,10 @@ export async function GET(req: Request) {
 
   try {
     const orders = await listOrders();
-    return NextResponse.json({ orders });
+    return NextResponse.json(
+      { orders },
+      { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+    );
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to load orders." },
