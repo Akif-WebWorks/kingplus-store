@@ -661,127 +661,206 @@ export function AdminClient() {
     );
   }
 
+  const navItems: {
+    id: AdminTab;
+    label: string;
+    subtitle: string;
+    icon: React.ReactNode;
+    badge?: number;
+  }[] = [
+    {
+      id: "overview",
+      label: "Overview",
+      subtitle: "Sales, profit & growth analytics",
+      icon: <BarChart3 size={17} />,
+    },
+    {
+      id: "orders",
+      label: "Orders",
+      subtitle: "COD management, profit & RTO returns",
+      icon: <ShoppingBag size={17} />,
+      badge: filteredOrders.length,
+    },
+    {
+      id: "marketing",
+      label: "Marketing",
+      subtitle: "Active ad campaigns, budget & ROAS",
+      icon: <Megaphone size={17} />,
+      badge: activeCampaigns.length,
+    },
+    {
+      id: "products",
+      label: "Products",
+      subtitle: "Rack garments, stock & wholesale costs",
+      icon: <Package size={17} />,
+      badge: products.length,
+    },
+    {
+      id: "settings",
+      label: "Settings",
+      subtitle: "Meta Pixel, CAPI, shipping & DB status",
+      icon: <Settings size={17} />,
+    },
+  ];
+  const activeNav = navItems.find((n) => n.id === tab) || navItems[0];
+
   return (
-    <div className="kp-admin-shell">
-      <header className="kp-admin-header">
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+    <div className="kp-adm-layout">
+      {/* LEFT SIDEBAR NAVIGATION */}
+      <aside className="kp-adm-sidebar">
+        <div className="kp-adm-sb-brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/images/kingplus-logo.png"
             alt="KingPlus"
-            style={{ height: 38 }}
+            style={{ height: 36 }}
           />
           <div>
-            <div style={{ fontFamily: "var(--font-serif)", fontSize: 22, lineHeight: 1 }}>
-              KingPlus Command Center
-            </div>
-            <div className="kp-adm-db-line">
-              <span
-                className={`kp-adm-dot ${
-                  dbEngine === "mysql" ? "is-live" : "is-warn"
-                }`}
-              />
-              {dbEngine === "mysql"
-                ? "Hostinger MySQL (Permanent)"
-                : "JSON Fallback — Connect MySQL!"}
-              {lastSyncedAt && (
-                <span style={{ opacity: 0.7 }}> · Synced {lastSyncedAt}</span>
-              )}
-            </div>
+            <div className="kp-adm-sb-title">KingPlus</div>
+            <div className="kp-adm-sb-sub">Command Center</div>
           </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <button
-            className="kp-icon-btn"
-            onClick={() => void loadAll()}
-            title="Refresh live data"
-            disabled={refreshing}
-          >
-            <RefreshCw size={15} className={refreshing ? "kp-spin" : ""} />
-          </button>
-          <Link href="/" className="kp-btn-compact" style={{ padding: "8px 16px" }}>
+
+        <nav className="kp-adm-sb-nav" aria-label="Dashboard sections">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`kp-adm-sb-item ${tab === item.id ? "is-active" : ""}`}
+              onClick={() => setTab(item.id)}
+            >
+              <span className="kp-adm-sb-icon">{item.icon}</span>
+              <span className="kp-adm-sb-label">{item.label}</span>
+              {item.badge !== undefined && (
+                <span className="kp-adm-sb-badge">{item.badge}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+
+        <div className="kp-adm-sb-footer">
+          <div className="kp-adm-sb-status">
+            <span
+              className={`kp-adm-dot ${
+                dbEngine === "mysql" ? "is-live" : "is-warn"
+              }`}
+            />
+            <span>
+              {dbEngine === "mysql" ? "MySQL Connected" : "JSON Fallback"}
+            </span>
+          </div>
+          <Link href="/" className="kp-adm-sb-action">
             <ExternalLink size={14} /> View Store
           </Link>
           <button
-            className="kp-admin-tab"
-            style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+            type="button"
+            className="kp-adm-sb-action is-logout"
             onClick={handleLogout}
           >
             <LogOut size={14} /> Logout
           </button>
         </div>
-      </header>
+      </aside>
 
-      <main className="kp-admin-container">
-        {notice && (
-          <div
-            className={`kp-adm-notice ${notice.tone === "err" ? "is-err" : ""}`}
-          >
-            {notice.text}
-          </div>
-        )}
-
-        {/* CRITICAL DB PERSISTENCE WARNING */}
-        {dbEngine === "json" && (
-          <div className="kp-adm-alert">
-            <AlertTriangle size={20} style={{ flexShrink: 0, marginTop: 2 }} />
+      {/* MAIN WORKSPACE */}
+      <div className="kp-adm-workspace">
+        <header className="kp-adm-topbar">
+          <div className="kp-adm-topbar-left">
+            {/* Mobile compact brand mark */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/kingplus-logo.png"
+              alt="KingPlus"
+              className="kp-adm-mobile-logo"
+            />
             <div>
-              <div className="kp-adm-alert-title">
-                Orders disappear warning — Hostinger MySQL not connected yet
-              </div>
-              <p className="kp-adm-alert-text">
-                Store abhi temporary <strong>JSON fallback</strong> par chal raha hai
-                (isi liye Redeploy ya server restart ke baad orders gayab ho sakte hain).
-                Permanent storage ke liye Hostinger{" "}
-                <strong>hPanel → Databases → MySQL</strong> se database bana kar Node.js{" "}
-                <strong>Environment Variables</strong> mein yeh 4 values add karein aur{" "}
-                <strong>Redeploy</strong> click karein:
+              <h1 className="kp-adm-page-title">{activeNav.label}</h1>
+              <p className="kp-adm-page-sub">
+                {activeNav.subtitle}
+                {lastSyncedAt && (
+                  <span style={{ opacity: 0.72 }}> · Synced {lastSyncedAt}</span>
+                )}
               </p>
-              <div className="kp-adm-env-chips">
-                <code>MYSQL_HOST</code>
-                <code>MYSQL_USER</code>
-                <code>MYSQL_PASSWORD</code>
-                <code>MYSQL_DATABASE</code>
-              </div>
             </div>
           </div>
-        )}
-
-        {/* NAVIGATION TABS */}
-        <div className="kp-adm-top-bar">
-          <div className="kp-admin-tabs" style={{ marginBottom: 0 }}>
+          <div className="kp-adm-topbar-actions">
             <button
-              className={`kp-admin-tab kp-adm-tab-btn ${tab === "overview" ? "is-active" : ""}`}
-              onClick={() => setTab("overview")}
+              className="kp-icon-btn"
+              onClick={() => void loadAll()}
+              title="Refresh live data"
+              disabled={refreshing}
             >
-              <BarChart3 size={14} /> Overview
+              <RefreshCw size={15} className={refreshing ? "kp-spin" : ""} />
             </button>
-            <button
-              className={`kp-admin-tab kp-adm-tab-btn ${tab === "orders" ? "is-active" : ""}`}
-              onClick={() => setTab("orders")}
+            <Link
+              href="/"
+              className="kp-btn-compact kp-adm-mobile-only"
+              style={{ padding: "7px 12px", fontSize: 12 }}
             >
-              <ShoppingBag size={14} /> Orders ({filteredOrders.length})
-            </button>
+              <ExternalLink size={13} /> Store
+            </Link>
             <button
-              className={`kp-admin-tab kp-adm-tab-btn ${tab === "marketing" ? "is-active" : ""}`}
-              onClick={() => setTab("marketing")}
+              className="kp-icon-btn kp-adm-mobile-only"
+              onClick={handleLogout}
+              title="Logout"
             >
-              <Megaphone size={14} /> Marketing ({activeCampaigns.length})
-            </button>
-            <button
-              className={`kp-admin-tab kp-adm-tab-btn ${tab === "products" ? "is-active" : ""}`}
-              onClick={() => setTab("products")}
-            >
-              <Package size={14} /> Products ({products.length})
-            </button>
-            <button
-              className={`kp-admin-tab kp-adm-tab-btn ${tab === "settings" ? "is-active" : ""}`}
-              onClick={() => setTab("settings")}
-            >
-              <Settings size={14} /> Settings
+              <LogOut size={15} />
             </button>
           </div>
+        </header>
+
+        {/* Mobile horizontal tab fallback */}
+        <div className="kp-adm-mobile-nav">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`kp-adm-sb-item ${tab === item.id ? "is-active" : ""}`}
+              onClick={() => setTab(item.id)}
+            >
+              <span className="kp-adm-sb-icon">{item.icon}</span>
+              <span>{item.label}</span>
+              {item.badge !== undefined && (
+                <span className="kp-adm-sb-badge">{item.badge}</span>
+              )}
+            </button>
+          ))}
         </div>
+
+        <main className="kp-admin-container kp-adm-main">
+          {notice && (
+            <div
+              className={`kp-adm-notice ${notice.tone === "err" ? "is-err" : ""}`}
+            >
+              {notice.text}
+            </div>
+          )}
+
+          {/* CRITICAL DB PERSISTENCE WARNING */}
+          {dbEngine === "json" && (
+            <div className="kp-adm-alert">
+              <AlertTriangle size={20} style={{ flexShrink: 0, marginTop: 2 }} />
+              <div>
+                <div className="kp-adm-alert-title">
+                  Orders disappear warning — Hostinger MySQL not connected yet
+                </div>
+                <p className="kp-adm-alert-text">
+                  Store abhi temporary <strong>JSON fallback</strong> par chal raha hai
+                  (isi liye Redeploy ya server restart ke baad orders gayab ho sakte hain).
+                  Permanent storage ke liye Hostinger{" "}
+                  <strong>hPanel → Databases → MySQL</strong> se database bana kar Node.js{" "}
+                  <strong>Environment Variables</strong> mein yeh 4 values add karein aur{" "}
+                  <strong>Redeploy</strong> click karein:
+                </p>
+                <div className="kp-adm-env-chips">
+                  <code>MYSQL_HOST</code>
+                  <code>MYSQL_USER</code>
+                  <code>MYSQL_PASSWORD</code>
+                  <code>MYSQL_DATABASE</code>
+                </div>
+              </div>
+            </div>
+          )}
 
         {/* GLOBAL DATE / MONTH FILTER */}
         {(tab === "overview" || tab === "orders" || tab === "marketing") && (
@@ -954,7 +1033,7 @@ export function AdminClient() {
                 <div className="kp-adm-sec-head">
                   <div>
                     <h3 style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                      <TrendingUp size={18} /> Monthly Brand Growth (6 Months)
+                      <TrendingUp size={18} /> Monthly Brand Growth (From Jan 2027)
                     </h3>
                     <p>Sales Revenue, Net Profit, Ad Spend &amp; order volume.</p>
                   </div>
@@ -2294,7 +2373,8 @@ export function AdminClient() {
             </form>
           </div>
         )}
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

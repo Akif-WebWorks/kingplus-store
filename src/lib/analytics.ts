@@ -315,7 +315,7 @@ export function computeDashboardSummary(
       };
     });
 
-  // Monthly growth chart (always last 6 months ending at current month, using ALL orders/campaigns)
+  // Monthly growth chart (starts at Jan 2027; never goes back to 2026)
   const monthNames = [
     "Jan",
     "Feb",
@@ -330,10 +330,18 @@ export function computeDashboardSummary(
     "Nov",
     "Dec",
   ];
+  const LAUNCH_YEAR = 2027;
+  const LAUNCH_MONTH = 0; // January
+  const LAUNCH_KEY = "2027-01";
   const monthlyMap = new Map<string, MonthlyPoint>();
   const now = new Date();
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+  const monthsSinceLaunch =
+    (now.getFullYear() - LAUNCH_YEAR) * 12 + (now.getMonth() - LAUNCH_MONTH);
+  const windowEndOffset = Math.max(5, monthsSinceLaunch);
+  const windowStartOffset = Math.max(0, windowEndOffset - 5);
+
+  for (let offset = windowStartOffset; offset <= windowEndOffset; offset++) {
+    const d = new Date(LAUNCH_YEAR, LAUNCH_MONTH + offset, 1);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     monthlyMap.set(key, {
       monthKey: key,
@@ -351,6 +359,7 @@ export function computeDashboardSummary(
     const dt = new Date(order.createdAt);
     if (Number.isNaN(dt.getTime())) continue;
     const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+    if (key < LAUNCH_KEY) continue;
     let pt = monthlyMap.get(key);
     if (!pt) {
       pt = {
@@ -382,6 +391,7 @@ export function computeDashboardSummary(
     const dt = new Date(raw.length === 10 ? `${raw}T12:00:00` : raw);
     if (Number.isNaN(dt.getTime())) continue;
     const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+    if (key < LAUNCH_KEY) continue;
     const pt = monthlyMap.get(key);
     if (pt) {
       pt.adSpendPkr += Number(camp.spendPkr) || 0;
