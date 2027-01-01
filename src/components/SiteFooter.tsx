@@ -4,6 +4,8 @@ import React from "react";
 import Link from "next/link";
 import { Mail, MapPin, MessageCircle, ShieldCheck, Truck } from "lucide-react";
 import { formatWhatsAppNumber } from "@/lib/format";
+import { DEFAULT_WHATSAPP_NUMBER, SOCIAL_LINKS } from "@/lib/social";
+import { SocialIcon } from "./SocialIcons";
 
 interface SiteFooterProps {
   brandName?: string;
@@ -17,12 +19,14 @@ interface SiteFooterProps {
 export function SiteFooter({
   brandName = "KingPlus",
   tagline = "The Right Choice!",
-  whatsappNumber = "923001234567",
-  supportEmail = "orders@kingplus.store",
+  whatsappNumber,
+  supportEmail = "orders@kingplus.pk",
   onOpenSizeGuide,
   onOpenTrackOrder,
 }: SiteFooterProps) {
-  const waDigits = formatWhatsAppNumber(whatsappNumber);
+  const waDigits = formatWhatsAppNumber(
+    whatsappNumber?.trim() || DEFAULT_WHATSAPP_NUMBER
+  );
   const waHref = waDigits
     ? `https://wa.me/${waDigits}?text=${encodeURIComponent(
         `Assalam-o-Alaikum ${brandName}! I have a question about your shirts.`
@@ -61,6 +65,24 @@ export function SiteFooter({
             <span>
               <MapPin size={13} /> Made in Pakistan
             </span>
+          </div>
+          <div className="kp-bf-social">
+            <span className="kp-bf-social-label">Follow Us</span>
+            <div className="kp-bf-social-row">
+              {SOCIAL_LINKS.map((s) => (
+                <a
+                  key={s.id}
+                  href={s.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={s.label}
+                  title={s.label}
+                  className="kp-bf-social-link"
+                >
+                  <SocialIcon id={s.id} size={15} />
+                </a>
+              ))}
+            </div>
           </div>
         </div>
 

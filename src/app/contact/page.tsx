@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Mail, MessageCircle, Clock, Truck } from "lucide-react";
 import { getPublicSettings } from "@/lib/db";
 import { formatWhatsAppNumber } from "@/lib/format";
+import { DEFAULT_WHATSAPP_NUMBER, SOCIAL_LINKS } from "@/lib/social";
 import { InfoPageShell } from "@/components/InfoPageShell";
+import { SocialIcon } from "@/components/SocialIcons";
 
 export const dynamic = "force-dynamic";
 
@@ -14,13 +16,14 @@ export const metadata: Metadata = {
 
 export default async function ContactPage() {
   const settings = await getPublicSettings();
-  const waDigits = formatWhatsAppNumber(settings.whatsappNumber);
+  const effectiveWa = settings.whatsappNumber?.trim() || DEFAULT_WHATSAPP_NUMBER;
+  const waDigits = formatWhatsAppNumber(effectiveWa);
   const waHref = waDigits
     ? `https://wa.me/${waDigits}?text=${encodeURIComponent(
         `Assalam-o-Alaikum ${settings.brandName}! I need help with an order / sizing.`
       )}`
     : "#";
-  const email = settings.supportEmail || "orders@kingplus.store";
+  const email = settings.supportEmail || "orders@kingplus.pk";
 
   return (
     <InfoPageShell
@@ -29,7 +32,7 @@ export default async function ContactPage() {
       subtitle="Need help picking your size, confirming a Cash on Delivery order, or arranging an exchange? We reply fast."
       brandName={settings.brandName}
       tagline={settings.tagline}
-      whatsappNumber={settings.whatsappNumber}
+      whatsappNumber={effectiveWa}
       supportEmail={email}
     >
       <div className="kp-contact-grid">
@@ -91,6 +94,23 @@ export default async function ContactPage() {
         message us on WhatsApp with your <strong>Order Code</strong> (e.g.{" "}
         <code>KP-1001</code>) as soon as possible.
       </p>
+
+      <h2>Follow Us</h2>
+      <div className="kp-contact-social">
+        {SOCIAL_LINKS.map((s) => (
+          <a
+            key={s.id}
+            href={s.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={s.label}
+            className="kp-contact-social-pill"
+          >
+            <SocialIcon id={s.id} size={16} />
+            <span>{s.label}</span>
+          </a>
+        ))}
+      </div>
     </InfoPageShell>
   );
 }

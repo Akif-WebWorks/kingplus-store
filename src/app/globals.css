@@ -6247,3 +6247,111 @@ body,
     font-size: 22px;
   }
 }
+
+/* =====================================================================
+   Social Links ("Follow Us") & Floating Circular WhatsApp Button
+   ===================================================================== */
+
+.kp-bf-social {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.kp-bf-social-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(244, 241, 234, 0.56);
+}
+
+.kp-bf-social-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.kp-bf-social-link {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(244, 241, 234, 0.22);
+  color: rgba(244, 241, 234, 0.85);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.kp-bf-social-link:hover {
+  background: #f4f1ea;
+  border-color: #f4f1ea;
+  color: #11100e;
+  transform: translateY(-2px);
+}
+
+.kp-contact-social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.kp-contact-social-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--ink-primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.kp-contact-social-pill:hover {
+  background: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: var(--ink-inverse);
+}
+
+.kp-wa-float {
+  position: fixed;
+  right: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  z-index: 45;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #25d366;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 22px rgba(22, 163, 74, 0.34), 0 2px 6px rgba(0, 0, 0, 0.18);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.kp-wa-float:hover {
+  background: #1fb85a;
+  transform: translateY(-3px) scale(1.04);
+  box-shadow: 0 12px 26px rgba(22, 163, 74, 0.42), 0 4px 10px rgba(0, 0, 0, 0.22);
+}
+
+.kp-wa-float:active {
+  transform: scale(0.96);
+}
+
+@media (max-width: 640px) {
+  .kp-wa-float {
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    width: 46px;
+    height: 46px;
+  }
+}

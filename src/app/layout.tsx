@@ -4,6 +4,7 @@ import { Cormorant_Garamond, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { getPublicSettings } from "@/lib/db";
 import { MetaPixel } from "@/components/MetaPixel";
+import { FloatingWhatsApp } from "@/components/FloatingWhatsApp";
 
 const cormorant = Cormorant_Garamond({
   subsets: ["latin"],
@@ -33,10 +34,14 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   let pixelId = process.env.NEXT_PUBLIC_META_PIXEL_ID || "";
+  let whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "";
+  let brandName = "KingPlus";
   const gaMeasurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "";
   try {
     const s = await getPublicSettings();
     pixelId = s.metaPixelId || pixelId;
+    whatsappNumber = s.whatsappNumber || whatsappNumber;
+    brandName = s.brandName || brandName;
   } catch {
     // Allow boot gracefully even if DB env vars are still being configured
   }
@@ -88,6 +93,7 @@ gtag('config', '${gaMeasurementId}');`}
           </>
         ) : null}
         {children}
+        <FloatingWhatsApp whatsappNumber={whatsappNumber} brandName={brandName} />
       </body>
     </html>
   );
