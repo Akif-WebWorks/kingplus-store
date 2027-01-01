@@ -48,6 +48,10 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        <meta
+          name="facebook-domain-verification"
+          content="npx5mpleva3t6nh9fz0qnnz0logog9"
+        />
         <link
           rel="preload"
           as="image"
