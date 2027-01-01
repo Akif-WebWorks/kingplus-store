@@ -334,6 +334,38 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
       }
     }
 
+    // Ensure any newly added seed products (e.g., new Thermal colors) appear automatically
+    for (const p of SEED_PRODUCTS) {
+      await pool.query(
+        `INSERT IGNORE INTO kp_products (
+          id, slug, name, subtitle, collection_name, color_name, color_hex,
+          price_pkr, compare_price_pkr, fabric_gsm, composition, fit_note,
+          description, front_image, detail_image, badge, stock_json, sort_order, active
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          p.id,
+          p.slug,
+          p.name,
+          p.subtitle,
+          p.collectionName,
+          p.colorName,
+          p.colorHex,
+          p.pricePkr,
+          p.comparePricePkr,
+          p.fabricGsm,
+          p.composition,
+          p.fitNote,
+          p.description,
+          p.frontImage,
+          p.detailImage,
+          p.badge,
+          JSON.stringify(p.stock),
+          p.sortOrder,
+          p.active ? 1 : 0,
+        ]
+      );
+    }
+
     // Migrate legacy pre-bundle Thermal Henley prices (2850/2950/1750 -> 1250 / compare 2000)
     await pool.query(
       "UPDATE kp_products SET price_pkr = ?, compare_price_pkr = ? WHERE id LIKE 'kp-henley-%' AND price_pkr IN (2850, 2950, 1750)",
@@ -368,6 +400,12 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
         p.id.startsWith("kp-henley-") ? { ...p, sortOrder: p.sortOrder + 6 } : p
       ),
     ];
+    didMutate = true;
+  }
+  const existingIds = new Set(store.products.map((p) => p.id));
+  const missingSeeds = SEED_PRODUCTS.filter((p) => !existingIds.has(p.id));
+  if (missingSeeds.length > 0) {
+    store.products = [...store.products, ...missingSeeds];
     didMutate = true;
   }
   store.products = store.products.map((p) => {
