@@ -96,7 +96,7 @@ export function StorefrontClient({
   });
   const [selectedSize, setSelectedSize] = useState<GarmentSize>("M");
   const [productQty, setProductQty] = useState<number>(1);
-  const [selectedBundleQty, setSelectedBundleQty] = useState<1 | 3 | 6>(3);
+  const [selectedBundleQty, setSelectedBundleQty] = useState<1 | 3 | 6>(1);
   const [bundleSlots, setBundleSlots] = useState<
     { productId: string; size: GarmentSize }[]
   >([]);
@@ -167,7 +167,9 @@ export function StorefrontClient({
           setCart(
             parsed.map((it: CartItem) => {
               const live = initialProducts.find((p) => p.id === it.productId);
-              return live ? { ...it, unitPricePkr: live.pricePkr } : it;
+              return live
+                ? { ...it, unitPricePkr: live.pricePkr, frontImage: live.frontImage }
+                : it;
             })
           );
         }
@@ -2153,7 +2155,20 @@ export function StorefrontClient({
                       >
                         <div className="kp-cart-thumb">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={item.frontImage} alt={item.name} />
+                          <img
+                            src={withV2(item.frontImage)}
+                            alt={item.name}
+                            width={57}
+                            height={84}
+                            decoding="async"
+                            onError={(e) => {
+                              const el = e.currentTarget;
+                              if (!el.dataset.fb) {
+                                el.dataset.fb = "1";
+                                el.src = item.frontImage;
+                              }
+                            }}
+                          />
                         </div>
                         <div>
                           <div
