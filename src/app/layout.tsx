@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Cormorant_Garamond, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { getPublicSettings } from "@/lib/db";
@@ -21,7 +22,7 @@ const jakarta = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "KingPlus — Irish Fabric Shirts & Thermal Henleys",
   description:
-    "Explore KingPlus Irish Fabric Band-Collar Shirts and Thermal Fabric Henleys on our interactive studio rack. Cash on Delivery all over Pakistan & 7-day easy exchange.",
+    "Explore KingPlus Irish Fabric Band-Collar Shirts and Thermal Fabric Henleys on our interactive studio rack. Premium menswear in Pakistan with Cash on Delivery all over Pakistan & 7-day easy exchange.",
 };
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   let pixelId = process.env.NEXT_PUBLIC_META_PIXEL_ID || "";
+  const gaMeasurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "";
   try {
     const s = await getPublicSettings();
     pixelId = s.metaPixelId || pixelId;
@@ -67,6 +69,20 @@ export default async function RootLayout({
       </head>
       <body>
         <MetaPixel pixelId={pixelId} />
+        {gaMeasurementId ? (
+          <>
+            <Script
+              src={`https://www.googletagmanager.com/gtag/js?id=${gaMeasurementId}`}
+              strategy="afterInteractive"
+            />
+            <Script id="google-analytics" strategy="afterInteractive">
+              {`window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', '${gaMeasurementId}');`}
+            </Script>
+          </>
+        ) : null}
         {children}
       </body>
     </html>
