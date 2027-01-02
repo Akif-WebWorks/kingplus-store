@@ -4,6 +4,14 @@ declare global {
   interface Window {
     fbq?: (...args: unknown[]) => void;
     _fbq?: unknown;
+    ttq?: {
+      page?: () => void;
+      track?: (
+        event: string,
+        props?: Record<string, unknown>,
+        options?: { event_id?: string }
+      ) => void;
+    };
   }
 }
 
@@ -41,6 +49,27 @@ export function trackPixelEvent(
 
   if (typeof window !== "undefined" && typeof window.fbq === "function") {
     window.fbq("track", eventName, data, { eventID: eventId });
+  }
+
+  if (typeof window !== "undefined" && typeof window.ttq?.track === "function") {
+    const ttEventName =
+      eventName === "Purchase" ? "CompletePayment" : eventName;
+    const contents = (data.content_ids || []).map((id) => ({
+      content_id: id,
+      content_type: data.content_type || "product",
+      content_name: data.content_name || id,
+    }));
+    window.ttq.track(
+      ttEventName,
+      {
+        contents,
+        content_type: data.content_type || "product",
+        currency: data.currency || "PKR",
+        value: data.value,
+        ...(data.order_id ? { order_id: data.order_id } : {}),
+      },
+      { event_id: eventId }
+    );
   }
 
   if (!skipServerMirror && typeof window !== "undefined") {

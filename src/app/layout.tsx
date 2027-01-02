@@ -4,6 +4,7 @@ import { Cormorant_Garamond, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { getPublicSettings } from "@/lib/db";
 import { MetaPixel } from "@/components/MetaPixel";
+import { TikTokPixel } from "@/components/TikTokPixel";
 import { FloatingWhatsApp } from "@/components/FloatingWhatsApp";
 
 const cormorant = Cormorant_Garamond({
@@ -34,6 +35,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   let pixelId = process.env.NEXT_PUBLIC_META_PIXEL_ID || "";
+  const tiktokPixelId =
+    process.env.NEXT_PUBLIC_TIKTOK_PIXEL_ID || "DCSA8FRC77U8PGS3HD0G";
   let whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "";
   let brandName = "KingPlus";
   const gaMeasurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "";
@@ -78,6 +81,7 @@ export default async function RootLayout({
       </head>
       <body>
         <MetaPixel pixelId={pixelId} />
+        <TikTokPixel pixelId={tiktokPixelId} />
         {gaMeasurementId ? (
           <>
             <Script
