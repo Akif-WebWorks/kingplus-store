@@ -3,16 +3,24 @@ import { Mail, MessageCircle, Clock, Truck } from "lucide-react";
 import { getPublicSettings } from "@/lib/db";
 import { formatWhatsAppNumber } from "@/lib/format";
 import { DEFAULT_WHATSAPP_NUMBER, SOCIAL_LINKS } from "@/lib/social";
+import { buildPageMetadata } from "@/lib/seo";
 import { InfoPageShell } from "@/components/InfoPageShell";
 import { SocialIcon } from "@/components/SocialIcons";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Contact Us — KingPlus",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Contact KingPlus Pakistan — WhatsApp Support & Order Help",
   description:
-    "Reach KingPlus Customer Care via WhatsApp or email for orders, sizing help, and exchanges across Pakistan.",
-};
+    "Contact KingPlus Customer Care in Pakistan via WhatsApp or email for order tracking, size guide help, Cash on Delivery confirmations, and 7-day exchanges.",
+  path: "/contact",
+  keywords: [
+    "KingPlus contact",
+    "KingPlus WhatsApp number",
+    "KingPlus customer support Pakistan",
+    "order tracking KingPlus",
+  ],
+});
 
 export default async function ContactPage() {
   const settings = await getPublicSettings();

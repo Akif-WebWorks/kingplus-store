@@ -1,15 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getPublicSettings } from "@/lib/db";
+import { buildPageMetadata } from "@/lib/seo";
 import { InfoPageShell } from "@/components/InfoPageShell";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Return & Exchange Policy — KingPlus",
+export const metadata: Metadata = buildPageMetadata({
+  title: "7-Day Return & Exchange Policy | KingPlus Pakistan",
   description:
-    "Easy 7-day size and defect exchange policy for all KingPlus orders delivered across Pakistan.",
-};
+    "Read KingPlus's easy 7-day size and defect exchange policy for all Irish Shirts and Thermal Henleys delivered Cash on Delivery across Pakistan.",
+  path: "/return-policy",
+  keywords: [
+    "KingPlus return policy",
+    "KingPlus exchange policy Pakistan",
+    "7 day size exchange menswear Pakistan",
+  ],
+});
 
 export default async function ReturnPolicyPage() {
   const settings = await getPublicSettings();

@@ -1,15 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getPublicSettings } from "@/lib/db";
+import { buildPageMetadata } from "@/lib/seo";
 import { InfoPageShell } from "@/components/InfoPageShell";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "About Us — KingPlus",
+export const metadata: Metadata = buildPageMetadata({
+  title: "About KingPlus — Minimalist Men's Clothing Brand in Pakistan",
   description:
-    "Discover the KingPlus story — minimalist menswear crafted for everyday wear across Pakistan.",
-};
+    "Learn about KingPlus menswear in Pakistan — pocket-free Irish Fabric Band Collar Shirts & waffle-knit Thermal Henleys with Cash on Delivery and 7-day easy exchange.",
+  path: "/about",
+  keywords: [
+    "KingPlus Pakistan",
+    "About KingPlus menswear",
+    "Pakistani menswear brand",
+    "minimalist clothing Pakistan",
+  ],
+});
 
 export default async function AboutPage() {
   const settings = await getPublicSettings();

@@ -39,6 +39,7 @@ import { generateEventId, getMetaCookies, trackPixelEvent } from "@/lib/pixel";
 import { ConfettiBurst } from "@/components/ConfettiBurst";
 import { AngledRackHero } from "@/components/AngledRackHero";
 import { ReviewsSection } from "@/components/ReviewsSection";
+import { SeoContentSection } from "@/components/SeoContentSection";
 import { SiteFooter } from "@/components/SiteFooter";
 import {
   computeCartSummary,
@@ -2081,6 +2082,19 @@ export function StorefrontClient({
 
       {/* Trustpilot / Judge.me-style Pakistan Customer Reviews */}
       <ReviewsSection />
+
+      {/* Editorial Menswear SEO Guide & FAQ Accordion */}
+      <SeoContentSection
+        variant={
+          !isCollectionPage
+            ? "home"
+            : collectionFilter === "irish"
+            ? "irish"
+            : collectionFilter === "thermal"
+            ? "thermal"
+            : "all"
+        }
+      />
 
       {/* Solid Black Editorial Footer (Zero Admin link exposed on frontend) */}
       <SiteFooter

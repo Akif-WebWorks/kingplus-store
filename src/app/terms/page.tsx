@@ -1,22 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getPublicSettings } from "@/lib/db";
+import { buildPageMetadata } from "@/lib/seo";
 import { InfoPageShell } from "@/components/InfoPageShell";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Terms & Conditions — KingPlus",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Terms & Conditions | KingPlus Pakistan",
   description:
-    "Terms and conditions governing orders, Cash on Delivery, shipping, and use of kingplus.store in Pakistan.",
-};
+    "Terms and conditions for shopping Irish Fabric Shirts and Thermal Henleys on kingplus.store — PKR pricing, Cash on Delivery, shipping timelines, and exchanges in Pakistan.",
+  path: "/terms",
+});
 
 export default async function TermsPage() {
   const settings = await getPublicSettings();
 
   return (
     <InfoPageShell
-      eyebrow="Legal · Updated December 2026"
+      eyebrow="Legal · Updated January 2027"
       title="Terms & Conditions"
       subtitle="Clear, straightforward terms for shopping with KingPlus across Pakistan."
       brandName={settings.brandName}
@@ -36,7 +38,8 @@ export default async function TermsPage() {
         All prices are displayed in Pakistani Rupees (<strong>Rs. / PKR</strong>
         ). Standard delivery is <strong>Rs. 250</strong> nationwide and{" "}
         <strong>FREE on orders of Rs. 5,000 or more</strong> (including the
-        6-Pack Thermal Henley bundle).
+        6-Pack Thermal Henley, 3-Pack Irish Fabric Shirt, and 6-Pack Irish
+        Fabric Shirt bundles).
       </p>
 
       <h2>3. Order Confirmation &amp; COD</h2>

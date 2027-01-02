@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import { getPublicSettings } from "@/lib/db";
+import { buildPageMetadata } from "@/lib/seo";
 import { InfoPageShell } from "@/components/InfoPageShell";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy — KingPlus",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Privacy Policy | KingPlus Pakistan",
   description:
-    "How KingPlus collects, protects, and uses customer information for orders and delivery in Pakistan.",
-};
+    "How KingPlus (kingplus.store) collects, protects, and uses customer information for Cash on Delivery orders and support across Pakistan.",
+  path: "/privacy-policy",
+});
 
 export default async function PrivacyPolicyPage() {
   const settings = await getPublicSettings();
