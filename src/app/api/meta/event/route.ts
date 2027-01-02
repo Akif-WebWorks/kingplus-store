@@ -3,7 +3,7 @@ import { z } from "zod";
 import { sendMetaCapiEvent } from "@/lib/meta-capi";
 
 const metaEventSchema = z.object({
-  eventName: z.enum(["ViewContent", "AddToCart", "InitiateCheckout", "Purchase"]),
+  eventName: z.enum(["PageView", "ViewContent", "AddToCart", "InitiateCheckout", "Purchase"]),
   eventId: z.string().min(4).max(120),
   eventSourceUrl: z.string().max(500).optional(),
   fbp: z.string().max(120).optional(),
