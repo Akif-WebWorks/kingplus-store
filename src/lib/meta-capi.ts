@@ -19,7 +19,7 @@ function normalizePhoneForMeta(phone: string | undefined | null): string | undef
 }
 
 export interface MetaCapiEventInput {
-  eventName: "ViewContent" | "AddToCart" | "InitiateCheckout" | "Purchase";
+  eventName: "PageView" | "ViewContent" | "AddToCart" | "InitiateCheckout" | "Purchase";
   eventId: string;
   eventSourceUrl?: string;
   clientIp?: string;
