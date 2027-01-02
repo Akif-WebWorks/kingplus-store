@@ -32,7 +32,7 @@ export function getMetaCookies(): { fbp?: string; fbc?: string } {
 }
 
 export function trackPixelEvent(
-  eventName: "ViewContent" | "AddToCart" | "InitiateCheckout" | "Purchase",
+  eventName: "PageView" | "ViewContent" | "AddToCart" | "InitiateCheckout" | "Purchase",
   data: {
     currency?: string;
     value?: number;
@@ -51,7 +51,7 @@ export function trackPixelEvent(
     window.fbq("track", eventName, data, { eventID: eventId });
   }
 
-  if (typeof window !== "undefined" && typeof window.ttq?.track === "function") {
+  if (eventName !== "PageView" && typeof window !== "undefined" && typeof window.ttq?.track === "function") {
     const ttEventName =
       eventName === "Purchase" ? "CompletePayment" : eventName;
     const contents = (data.content_ids || []).map((id) => ({
