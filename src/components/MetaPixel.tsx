@@ -1,9 +1,9 @@
 "use client";
 
-import Script from "next/script";
+import { useEffect, useRef } from "react";import { usePathname } from "next/navigation";import Script from "next/script";import { trackPixelEvent } from "@/lib/pixel";
 
 export function MetaPixel({ pixelId }: { pixelId: string }) {
-  const cleanId = pixelId.trim();
+  const cleanId = pixelId.trim(); const pathname = usePathname(); const lastPageViewPath = useRef<string | null>(null); useEffect(() => { if (!cleanId || lastPageViewPath.current === pathname) return; lastPageViewPath.current = pathname; const fire = () => { if (typeof window.fbq === "function") { trackPixelEvent("PageView", {}); return true; } return false; }; if (fire()) return; const timer = setInterval(() => { if (fire()) clearInterval(timer); }, 100); const timeout = setTimeout(() => clearInterval(timer), 10000); return () => { clearInterval(timer); clearTimeout(timeout); }; }, [cleanId, pathname]);
   if (!cleanId) return null;
 
   return (
@@ -19,7 +19,7 @@ export function MetaPixel({ pixelId }: { pixelId: string }) {
           s.parentNode.insertBefore(t,s)}(window, document,'script',
           'https://connect.facebook.net/en_US/fbevents.js');
           fbq('init', '${cleanId.replace(/[^0-9]/g, "")}');
-          fbq('track', 'PageView');
+          
         `}
       </Script>
       <noscript>
