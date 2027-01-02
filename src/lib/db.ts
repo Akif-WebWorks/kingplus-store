@@ -14,6 +14,7 @@ import {
   THERMAL_COMPARE_PRICE,
   THERMAL_SINGLE_PRICE,
 } from "./bundles";
+import { getDefaultAdminEmail } from "./auth";
 import type {
   CampaignPlatform,
   CampaignRecord,
@@ -27,11 +28,20 @@ import type {
   StoreSettings,
 } from "./types";
 
+export interface AdminAuthRecord {
+  email: string;
+  passwordHash: string | null;
+  resetTokenHash: string | null;
+  resetExpiresAt: string | null;
+  updatedAt: string;
+}
+
 interface LocalStoreData {
   products: Product[];
   orders: OrderRecord[];
   campaigns: CampaignRecord[];
   settings: StoreSettings;
+  adminAuth?: AdminAuthRecord;
   nextOrderSeq: number;
 }
 
@@ -315,6 +325,23 @@ async function ensureMysql(): Promise<Pool> {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
   `);
 
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS kp_admin_auth (
+      id TINYINT PRIMARY KEY,
+      email VARCHAR(160) NOT NULL,
+      password_hash VARCHAR(255) NULL,
+      reset_token_hash VARCHAR(128) NULL,
+      reset_expires_at VARCHAR(40) NULL,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  `);
+
+  await pool.query(
+    `INSERT IGNORE INTO kp_admin_auth (id, email, password_hash, reset_token_hash, reset_expires_at)
+     VALUES (1, ?, NULL, NULL, NULL)`,
+    [getDefaultAdminEmail()]
+  );
+
   // Non-destructive column migrations for existing Hostinger MySQL tables
   try {
     await pool.query("ALTER TABLE kp_products ADD COLUMN cost_pkr INT NULL");
@@ -401,6 +428,7 @@ async function readLocalStore(): Promise<LocalStoreData> {
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
       campaigns: Array.isArray(parsed.campaigns) ? parsed.campaigns : [],
       settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
+      adminAuth: parsed.adminAuth,
       nextOrderSeq: Number(parsed.nextOrderSeq || 1001),
     };
   } catch {
@@ -1329,5 +1357,183 @@ export async function deleteCampaign(id: string): Promise<boolean> {
     if (store.campaigns.length === prevLen) return false;
     await writeLocalStore(store);
     return true;
+  });
+}
+
+// ------------------------------------------------------------------
+// Admin Authentication & Password Reset Helpers
+// ------------------------------------------------------------------
+
+function defaultAdminAuthRecord(): AdminAuthRecord {
+  return {
+    email: getDefaultAdminEmail(),
+    passwordHash: null,
+    resetTokenHash: null,
+    resetExpiresAt: null,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export async function getAdminAuthRecord(): Promise<AdminAuthRecord> {
+  if (getDbEngine() === "mysql") {
+    const pool = await ensureMysql();
+    const [rows] = await pool.query<RowDataPacket[]>(
+      "SELECT * FROM kp_admin_auth WHERE id = 1 LIMIT 1"
+    );
+    if (!rows.length) {
+      return defaultAdminAuthRecord();
+    }
+    const r = rows[0];
+    return {
+      email: String(r.email || getDefaultAdminEmail()).toLowerCase(),
+      passwordHash: r.password_hash ? String(r.password_hash) : null,
+      resetTokenHash: r.reset_token_hash ? String(r.reset_token_hash) : null,
+      resetExpiresAt: r.reset_expires_at ? String(r.reset_expires_at) : null,
+      updatedAt: r.updated_at
+        ? new Date(r.updated_at).toISOString()
+        : new Date().toISOString(),
+    };
+  }
+
+  const store = await readLocalStore();
+  if (store.adminAuth) {
+    return {
+      ...defaultAdminAuthRecord(),
+      ...store.adminAuth,
+      email: (store.adminAuth.email || getDefaultAdminEmail()).toLowerCase(),
+    };
+  }
+  return defaultAdminAuthRecord();
+}
+
+export async function saveAdminResetToken(
+  tokenHash: string,
+  expiresAtIso: string
+): Promise<void> {
+  if (getDbEngine() === "mysql") {
+    const pool = await ensureMysql();
+    await pool.query(
+      `UPDATE kp_admin_auth
+       SET reset_token_hash = ?, reset_expires_at = ?
+       WHERE id = 1`,
+      [tokenHash, expiresAtIso]
+    );
+    return;
+  }
+
+  await runExclusive(async () => {
+    const store = await readLocalStore();
+    const current = store.adminAuth || defaultAdminAuthRecord();
+    store.adminAuth = {
+      ...current,
+      resetTokenHash: tokenHash,
+      resetExpiresAt: expiresAtIso,
+      updatedAt: new Date().toISOString(),
+    };
+    await writeLocalStore(store);
+  });
+}
+
+export async function consumeAdminResetTokenAndSetPassword(
+  tokenHash: string,
+  newPasswordHash: string
+): Promise<{ ok: true; email: string } | { ok: false; error: string }> {
+  const nowMs = Date.now();
+
+  if (getDbEngine() === "mysql") {
+    const pool = await ensureMysql();
+    const [rows] = await pool.query<RowDataPacket[]>(
+      "SELECT * FROM kp_admin_auth WHERE id = 1 LIMIT 1"
+    );
+    if (!rows.length) {
+      return { ok: false, error: "Invalid or expired reset link." };
+    }
+    const r = rows[0];
+    const storedHash = r.reset_token_hash ? String(r.reset_token_hash) : "";
+    const expiresAt = r.reset_expires_at ? Date.parse(String(r.reset_expires_at)) : 0;
+
+    if (!storedHash || !expiresAt || nowMs > expiresAt) {
+      return {
+        ok: false,
+        error: "Reset link expire ho chuka hai. Naya link request karein.",
+      };
+    }
+
+    const bufA = Buffer.from(tokenHash);
+    const bufB = Buffer.from(storedHash);
+    if (bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
+      return { ok: false, error: "Invalid reset link." };
+    }
+
+    await pool.query(
+      `UPDATE kp_admin_auth
+       SET password_hash = ?, reset_token_hash = NULL, reset_expires_at = NULL
+       WHERE id = 1`,
+      [newPasswordHash]
+    );
+    return {
+      ok: true,
+      email: String(r.email || getDefaultAdminEmail()).toLowerCase(),
+    };
+  }
+
+  return runExclusive(async () => {
+    const store = await readLocalStore();
+    const current = store.adminAuth || defaultAdminAuthRecord();
+    const storedHash = current.resetTokenHash || "";
+    const expiresAt = current.resetExpiresAt ? Date.parse(current.resetExpiresAt) : 0;
+
+    if (!storedHash || !expiresAt || nowMs > expiresAt) {
+      return {
+        ok: false,
+        error: "Reset link expire ho chuka hai. Naya link request karein.",
+      };
+    }
+
+    const bufA = Buffer.from(tokenHash);
+    const bufB = Buffer.from(storedHash);
+    if (bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
+      return { ok: false, error: "Invalid reset link." };
+    }
+
+    store.adminAuth = {
+      ...current,
+      passwordHash: newPasswordHash,
+      resetTokenHash: null,
+      resetExpiresAt: null,
+      updatedAt: new Date().toISOString(),
+    };
+    await writeLocalStore(store);
+    return { ok: true, email: current.email.toLowerCase() };
+  });
+}
+
+export async function updateAdminAuth(patch: {
+  email?: string;
+  passwordHash?: string;
+}): Promise<AdminAuthRecord> {
+  const current = await getAdminAuthRecord();
+  const next: AdminAuthRecord = {
+    ...current,
+    email: patch.email ? patch.email.trim().toLowerCase() : current.email,
+    passwordHash:
+      patch.passwordHash !== undefined ? patch.passwordHash : current.passwordHash,
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (getDbEngine() === "mysql") {
+    const pool = await ensureMysql();
+    await pool.query(
+      `UPDATE kp_admin_auth SET email = ?, password_hash = ? WHERE id = 1`,
+      [next.email, next.passwordHash]
+    );
+    return next;
+  }
+
+  return runExclusive(async () => {
+    const store = await readLocalStore();
+    store.adminAuth = next;
+    await writeLocalStore(store);
+    return next;
   });
 }

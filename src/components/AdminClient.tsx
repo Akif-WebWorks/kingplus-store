@@ -103,10 +103,24 @@ export function AdminClient() {
   const [authenticated, setAuthenticated] = useState(false);
   const [dbEngine, setDbEngine] = useState<"mysql" | "json">("json");
   const [defaultPwdWarning, setDefaultPwdWarning] = useState(false);
+  const [emailConfigured, setEmailConfigured] = useState(false);
+  const [adminEmail, setAdminEmail] = useState("kingplusmenswear@gmail.com");
 
+  const [authMode, setAuthMode] = useState<"login" | "forgot" | "reset">("login");
+  const [loginEmail, setLoginEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [resetToken, setResetToken] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [loginLoading, setLoginLoading] = useState(false);
+
+  // Settings tab: Admin account security
+  const [secEmail, setSecEmail] = useState("kingplusmenswear@gmail.com");
+  const [secNewPassword, setSecNewPassword] = useState("");
+  const [secSaving, setSecSaving] = useState(false);
 
   const [tab, setTab] = useState<AdminTab>("overview");
   const [orders, setOrders] = useState<OrderRecord[]>([]);
@@ -206,12 +220,25 @@ export function AdminClient() {
   }, []);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      const token = sp.get("reset")?.trim();
+      if (token) {
+        setResetToken(token);
+        setAuthMode("reset");
+      }
+    }
     fetch("/api/admin/session", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         setAuthenticated(Boolean(d.authenticated));
         setDbEngine(d.engine || "json");
         setDefaultPwdWarning(Boolean(d.usingDefaultPassword));
+        setEmailConfigured(Boolean(d.emailConfigured));
+        if (d.adminEmail) {
+          setAdminEmail(String(d.adminEmail));
+          setSecEmail(String(d.adminEmail));
+        }
         if (d.authenticated) {
           void loadAll();
         }
@@ -222,17 +249,22 @@ export function AdminClient() {
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setLoginError(null);
+    setAuthNotice(null);
     setLoginLoading(true);
     try {
       const res = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ email: loginEmail.trim(), password }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setLoginError(data.error || "Invalid password.");
+        setLoginError(data.error || "Invalid email or password.");
         return;
+      }
+      if (data.email) {
+        setAdminEmail(String(data.email));
+        setSecEmail(String(data.email));
       }
       setAuthenticated(true);
       setPassword("");
@@ -242,9 +274,111 @@ export function AdminClient() {
     }
   }
 
+  async function handleForgotPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setLoginError(null);
+    setAuthNotice(null);
+    setLoginLoading(true);
+    try {
+      const res = await fetch("/api/admin/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: forgotEmail.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setLoginError(data.error || "Could not send reset link.");
+        return;
+      }
+      setAuthNotice(
+        data.message ||
+          "Password reset link aapki registered email par bhej diya gaya hai."
+      );
+    } finally {
+      setLoginLoading(false);
+    }
+  }
+
+  async function handleResetPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setLoginError(null);
+    setAuthNotice(null);
+    if (newPassword.length < 8) {
+      setLoginError("New password must be at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setLoginError("Passwords do not match.");
+      return;
+    }
+    setLoginLoading(true);
+    try {
+      const res = await fetch("/api/admin/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: resetToken, newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setLoginError(data.error || "Could not reset password.");
+        return;
+      }
+      if (typeof window !== "undefined") {
+        window.history.replaceState(null, "", "/admin");
+      }
+      if (data.email) {
+        setAdminEmail(String(data.email));
+        setSecEmail(String(data.email));
+      }
+      setResetToken("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setAuthMode("login");
+      setAuthenticated(true);
+      flash("Password updated! Welcome back.");
+      await loadAll();
+    } finally {
+      setLoginLoading(false);
+    }
+  }
+
+  async function handleSaveAdminSecurity(e: React.FormEvent) {
+    e.preventDefault();
+    if (secNewPassword && secNewPassword.length < 8) {
+      flash("New password must be at least 8 characters.", "err");
+      return;
+    }
+    setSecSaving(true);
+    try {
+      const payload: { email?: string; newPassword?: string } = {
+        email: secEmail.trim(),
+      };
+      if (secNewPassword.trim()) payload.newPassword = secNewPassword;
+      const res = await fetch("/api/admin/change-password", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        flash(data.error || "Could not update admin account.", "err");
+        return;
+      }
+      setAdminEmail(data.adminEmail || secEmail.trim());
+      setSecNewPassword("");
+      setDefaultPwdWarning(false);
+      flash("Admin email & password settings saved!");
+    } finally {
+      setSecSaving(false);
+    }
+  }
+
   async function handleLogout() {
     await fetch("/api/admin/logout", { method: "POST" });
     setAuthenticated(false);
+    setAuthMode("login");
+    setLoginError(null);
+    setAuthNotice(null);
   }
 
   async function handleUpdateOrder(
@@ -607,13 +741,21 @@ export function AdminClient() {
               style={{ height: 52, margin: "0 auto 10px" }}
             />
             <h1 style={{ fontFamily: "var(--font-serif)", fontSize: 30 }}>
-              Brand Operations
+              {authMode === "forgot"
+                ? "Forgot Password"
+                : authMode === "reset"
+                ? "Set New Password"
+                : "Brand Operations"}
             </h1>
             <p style={{ fontSize: 12.5, color: "var(--ink-secondary)", marginTop: 4 }}>
-              Orders, wholesale costs, profit analytics, returns &amp; ad campaigns.
+              {authMode === "forgot"
+                ? "Apni registered admin email enter karein — reset link inbox mein aa jaega."
+                : authMode === "reset"
+                ? "Kam az kam 8 characters ka naya password choose karein."
+                : "Orders, wholesale costs, profit analytics, returns & ad campaigns."}
             </p>
           </div>
-          {defaultPwdWarning && (
+          {defaultPwdWarning && authMode === "login" && (
             <div
               style={{
                 fontSize: 11.5,
@@ -630,27 +772,196 @@ export function AdminClient() {
             </div>
           )}
           {loginError && <div className="kp-error-box">{loginError}</div>}
-          <form onSubmit={handleLogin}>
-            <div className="kp-field">
-              <label htmlFor="admin-pass">Admin Password</label>
-              <input
-                id="admin-pass"
-                type="password"
-                required
-                className="kp-input"
-                placeholder="Enter admin password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-            <button
-              type="submit"
-              className="kp-btn-primary"
-              disabled={loginLoading}
+          {authNotice && (
+            <div
+              style={{
+                fontSize: 12.5,
+                padding: "10px 12px",
+                borderRadius: "var(--radius-sm)",
+                background: "var(--status-delivered-bg)",
+                color: "var(--status-delivered)",
+                marginBottom: 14,
+                lineHeight: 1.45,
+              }}
             >
-              {loginLoading ? "Signing in..." : "Sign in to Dashboard"}
-            </button>
-          </form>
+              {authNotice}
+            </div>
+          )}
+
+          {authMode === "login" && (
+            <form onSubmit={handleLogin}>
+              <div className="kp-field">
+                <label htmlFor="admin-email">Admin Email</label>
+                <input
+                  id="admin-email"
+                  type="email"
+                  className="kp-input"
+                  placeholder="kingplusmenswear@gmail.com"
+                  autoComplete="email"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                />
+              </div>
+              <div className="kp-field">
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    marginBottom: 6,
+                  }}
+                >
+                  <label htmlFor="admin-pass" style={{ marginBottom: 0 }}>
+                    Admin Password
+                  </label>
+                  <button
+                    type="button"
+                    className="kp-adm-inline-link"
+                    style={{ fontSize: 11.5 }}
+                    onClick={() => {
+                      setLoginError(null);
+                      setAuthNotice(null);
+                      setForgotEmail(loginEmail || "kingplusmenswear@gmail.com");
+                      setAuthMode("forgot");
+                    }}
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+                <input
+                  id="admin-pass"
+                  type="password"
+                  required
+                  className="kp-input"
+                  placeholder="Enter admin password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+              <button
+                type="submit"
+                className="kp-btn-primary"
+                disabled={loginLoading}
+              >
+                {loginLoading ? "Signing in..." : "Sign in to Dashboard"}
+              </button>
+            </form>
+          )}
+
+          {authMode === "forgot" && (
+            <form onSubmit={handleForgotPassword}>
+              {!emailConfigured && (
+                <div
+                  style={{
+                    fontSize: 11.5,
+                    padding: "10px 12px",
+                    borderRadius: "var(--radius-sm)",
+                    background: "var(--status-pending-bg)",
+                    color: "var(--status-pending)",
+                    marginBottom: 14,
+                    lineHeight: 1.45,
+                  }}
+                >
+                  Reset email bhejne ke liye Hostinger Env Vars mein{" "}
+                  <code>RESEND_API_KEY</code> (ya <code>SMTP_HOST</code>,{" "}
+                  <code>SMTP_USER</code>, <code>SMTP_PASS</code>) add hona zaroori hai.
+                </div>
+              )}
+              <div className="kp-field">
+                <label htmlFor="forgot-email">Registered Admin Email</label>
+                <input
+                  id="forgot-email"
+                  type="email"
+                  required
+                  className="kp-input"
+                  placeholder="kingplusmenswear@gmail.com"
+                  autoComplete="email"
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                />
+              </div>
+              <button
+                type="submit"
+                className="kp-btn-primary"
+                disabled={loginLoading}
+              >
+                {loginLoading ? "Sending link..." : "Send Reset Link"}
+              </button>
+              <div style={{ textAlign: "center", marginTop: 12 }}>
+                <button
+                  type="button"
+                  className="kp-adm-inline-link"
+                  style={{ fontSize: 12 }}
+                  onClick={() => {
+                    setLoginError(null);
+                    setAuthNotice(null);
+                    setAuthMode("login");
+                  }}
+                >
+                  ← Back to Sign in
+                </button>
+              </div>
+            </form>
+          )}
+
+          {authMode === "reset" && (
+            <form onSubmit={handleResetPassword}>
+              <div className="kp-field">
+                <label htmlFor="new-pass">New Password (min 8 chars)</label>
+                <input
+                  id="new-pass"
+                  type="password"
+                  required
+                  minLength={8}
+                  className="kp-input"
+                  placeholder="Enter new password"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                />
+              </div>
+              <div className="kp-field">
+                <label htmlFor="confirm-pass">Confirm New Password</label>
+                <input
+                  id="confirm-pass"
+                  type="password"
+                  required
+                  minLength={8}
+                  className="kp-input"
+                  placeholder="Re-enter new password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                />
+              </div>
+              <button
+                type="submit"
+                className="kp-btn-primary"
+                disabled={loginLoading}
+              >
+                {loginLoading ? "Updating..." : "Save Password & Sign in"}
+              </button>
+              <div style={{ textAlign: "center", marginTop: 12 }}>
+                <button
+                  type="button"
+                  className="kp-adm-inline-link"
+                  style={{ fontSize: 12 }}
+                  onClick={() => {
+                    setLoginError(null);
+                    setAuthNotice(null);
+                    if (typeof window !== "undefined") {
+                      window.history.replaceState(null, "", "/admin");
+                    }
+                    setAuthMode("login");
+                  }}
+                >
+                  ← Back to Sign in
+                </button>
+              </div>
+            </form>
+          )}
+
           <div style={{ textAlign: "center", marginTop: 14 }}>
             <Link href="/" style={{ fontSize: 12, color: "var(--ink-secondary)" }}>
               ← Back to Live Rack Store
@@ -2369,6 +2680,58 @@ export function AdminClient() {
 
               <button type="submit" className="kp-btn-compact" style={{ marginTop: 8 }}>
                 <Save size={15} /> Save All Settings
+              </button>
+            </form>
+
+            <form className="kp-panel-card" onSubmit={handleSaveAdminSecurity}>
+              <h2 style={{ fontFamily: "var(--font-serif)", fontSize: 24, marginBottom: 6 }}>
+                Admin Login &amp; Password Recovery
+              </h2>
+              <p
+                style={{
+                  fontSize: 12.5,
+                  color: "var(--ink-secondary)",
+                  marginBottom: 18,
+                }}
+              >
+                Current registered email: <strong>{adminEmail}</strong> · Reset email
+                service:{" "}
+                <strong style={{ color: emailConfigured ? "#1d6f42" : "#b45309" }}>
+                  {emailConfigured ? "Ready" : "Not configured (add RESEND_API_KEY or SMTP)"}
+                </strong>
+              </p>
+
+              <div className="kp-form-row">
+                <div className="kp-field">
+                  <label>Registered Recovery Email</label>
+                  <input
+                    type="email"
+                    required
+                    className="kp-input"
+                    value={secEmail}
+                    onChange={(e) => setSecEmail(e.target.value)}
+                  />
+                </div>
+                <div className="kp-field">
+                  <label>New Admin Password (optional, min 8 chars)</label>
+                  <input
+                    type="password"
+                    minLength={8}
+                    className="kp-input"
+                    placeholder="Leave blank to keep current password"
+                    value={secNewPassword}
+                    onChange={(e) => setSecNewPassword(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="kp-btn-compact"
+                disabled={secSaving}
+                style={{ marginTop: 4 }}
+              >
+                <Save size={15} /> {secSaving ? "Saving..." : "Update Admin Security"}
               </button>
             </form>
           </div>

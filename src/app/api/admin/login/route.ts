@@ -4,10 +4,13 @@ import {
   createSessionToken,
   sessionCookieOptions,
   verifyPassword,
+  verifyPasswordHash,
 } from "@/lib/auth";
+import { getAdminAuthRecord } from "@/lib/db";
 
 const loginSchema = z.object({
-  password: z.string().min(1),
+  email: z.string().trim().email("Please enter a valid email address.").optional().or(z.literal("")),
+  password: z.string().min(1, "Please enter the admin password."),
 });
 
 export async function POST(req: Request) {
@@ -15,21 +18,35 @@ export async function POST(req: Request) {
     const body = await req.json();
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
+      const firstErr =
+        Object.values(parsed.error.flatten().fieldErrors)[0]?.[0] ||
+        "Please enter your email and password.";
+      return NextResponse.json({ error: firstErr }, { status: 400 });
+    }
+
+    const adminAuth = await getAdminAuthRecord();
+    const submittedEmail = (parsed.data.email || "").trim().toLowerCase();
+
+    if (submittedEmail && submittedEmail !== adminAuth.email.toLowerCase()) {
       return NextResponse.json(
-        { error: "Please enter the admin password." },
-        { status: 400 }
+        { error: "Invalid email or password. Please try again." },
+        { status: 401 }
       );
     }
 
-    if (!verifyPassword(parsed.data.password)) {
+    const passwordValid = adminAuth.passwordHash
+      ? verifyPasswordHash(parsed.data.password, adminAuth.passwordHash)
+      : verifyPassword(parsed.data.password);
+
+    if (!passwordValid) {
       return NextResponse.json(
-        { error: "Invalid password. Please try again." },
+        { error: "Invalid email or password. Please try again." },
         { status: 401 }
       );
     }
 
     const token = createSessionToken();
-    const res = NextResponse.json({ ok: true });
+    const res = NextResponse.json({ ok: true, email: adminAuth.email });
     res.cookies.set({ ...sessionCookieOptions(), value: token });
     return res;
   } catch {

@@ -182,7 +182,19 @@ export function buildOrderEmailHtml(
 </html>`;
 }
 
-async function sendEmailMessage(params: {
+export function isEmailConfigured(): boolean {
+  if (process.env.RESEND_API_KEY?.trim()) return true;
+  if (
+    process.env.SMTP_HOST?.trim() &&
+    process.env.SMTP_USER?.trim() &&
+    process.env.SMTP_PASS?.trim()
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export async function sendEmailMessage(params: {
   to: string;
   subject: string;
   html: string;
@@ -250,6 +262,71 @@ async function sendEmailMessage(params: {
   } catch {
     return false;
   }
+}
+
+export async function sendAdminPasswordResetEmail(params: {
+  to: string;
+  resetUrl: string;
+  brandName?: string;
+}): Promise<boolean> {
+  const brand = params.brandName || "KingPlus";
+  const safeUrl = escapeHtml(params.resetUrl);
+  const html = `<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /></head>
+<body style="margin:0;padding:0;background:#f5f3ee;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#171614;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f5f3ee;padding:28px 14px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#fffdf9;border:1px solid #e5dfd3;border-radius:18px;overflow:hidden;">
+          <tr>
+            <td style="background:#171614;padding:20px 28px;text-align:center;">
+              <div style="font-size:20px;font-weight:700;letter-spacing:0.14em;color:#f5f3ee;text-transform:uppercase;">${escapeHtml(brand)}</div>
+              <div style="font-size:11px;letter-spacing:0.18em;color:#c9c1b5;margin-top:4px;text-transform:uppercase;">Admin Security</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;">
+              <h1 style="margin:0 0 10px;font-size:22px;font-weight:600;color:#171614;">Reset Admin Password</h1>
+              <p style="margin:0 0 18px;font-size:14px;line-height:1.55;color:#59554e;">
+                We received a request to reset the password for your <strong>${escapeHtml(brand)}</strong> Brand Operations Dashboard. Click the button below to choose a new password.
+              </p>
+              <div style="text-align:center;margin:24px 0;">
+                <a href="${safeUrl}" style="display:inline-block;background:#171614;color:#f5f3ee;text-decoration:none;font-size:14px;font-weight:600;padding:13px 28px;border-radius:999px;">
+                  Reset Password
+                </a>
+              </div>
+              <p style="margin:0 0 12px;font-size:12.5px;line-height:1.5;color:#7a7368;">
+                This link expires in <strong>30 minutes</strong> and can only be used once. If you didn't request this, you can safely ignore this email.
+              </p>
+              <p style="margin:0;font-size:11.5px;color:#7a7368;word-break:break-all;">
+                Or copy this link: ${safeUrl}
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const text = [
+    `Reset ${brand} Admin Password`,
+    ``,
+    `Click this link to set a new password (valid for 30 minutes):`,
+    params.resetUrl,
+    ``,
+    `If you did not request this reset, you can ignore this email.`,
+  ].join("\n");
+
+  return sendEmailMessage({
+    to: params.to,
+    subject: `Reset your ${brand} Admin Password`,
+    html,
+    text,
+    fromFallback: process.env.SMTP_USER?.trim() || "orders@kingplus.store",
+  });
 }
 
 async function sendMetaWhatsApp(

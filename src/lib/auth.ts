@@ -12,6 +12,10 @@ function getSessionSecret(): string {
   );
 }
 
+export function getDefaultAdminEmail(): string {
+  return (process.env.ADMIN_EMAIL?.trim() || "kingplusmenswear@gmail.com").toLowerCase();
+}
+
 export function getAdminPassword(): {
   password: string;
   isDefaultWarning: boolean;
@@ -26,11 +30,40 @@ export function getAdminPassword(): {
   };
 }
 
+export function hashPassword(plain: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(plain, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
+
+export function verifyPasswordHash(input: string, stored: string): boolean {
+  const parts = stored.split(":");
+  if (parts.length !== 2) return false;
+  const [salt, keyHex] = parts;
+  if (!salt || !keyHex) return false;
+  try {
+    const derived = crypto.scryptSync(input, salt, 64);
+    const keyBuf = Buffer.from(keyHex, "hex");
+    if (derived.length !== keyBuf.length) return false;
+    return crypto.timingSafeEqual(derived, keyBuf);
+  } catch {
+    return false;
+  }
+}
+
 export function verifyPassword(input: string): boolean {
   const { password } = getAdminPassword();
   const a = crypto.createHash("sha256").update(input).digest();
   const b = crypto.createHash("sha256").update(password).digest();
   return crypto.timingSafeEqual(a, b);
+}
+
+export function generateResetToken(): string {
+  return crypto.randomBytes(32).toString("hex");
+}
+
+export function hashResetToken(token: string): string {
+  return crypto.createHash("sha256").update(token.trim()).digest("hex");
 }
 
 export function createSessionToken(): string {
