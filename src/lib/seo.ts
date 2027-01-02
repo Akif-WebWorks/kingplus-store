@@ -20,7 +20,7 @@ export function buildPageMetadata({
   path,
   keywords,
   image = DEFAULT_OG_IMAGE,
-  imageAlt = "KingPlus Menswear — Irish Fabric Shirts & Thermal Henleys in Pakistan",
+  imageAlt = "KingPlus — Premium Men's Clothing Brand in Pakistan",
   noIndex = false,
 }: PageSeoOptions): Metadata {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;

@@ -7,9 +7,9 @@ import { InfoPageShell } from "@/components/InfoPageShell";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "About KingPlus — Minimalist Men's Clothing Brand in Pakistan",
+  title: "About KingPlus — Men's Clothing Brand in Pakistan",
   description:
-    "Learn about KingPlus menswear in Pakistan — pocket-free Irish Fabric Band Collar Shirts & waffle-knit Thermal Henleys with Cash on Delivery and 7-day easy exchange.",
+    "Discover the KingPlus story — a modern men's clothing brand in Pakistan focused on clean fit, reliable fabrics, honest prices & 7-day easy exchange.",
   path: "/about",
   keywords: [
     "KingPlus Pakistan",

@@ -26,43 +26,41 @@ const jakarta = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "KingPlus — Men's Shirts & Thermal Henleys Online in Pakistan",
+    default: "KingPlus — Premium Men's Clothing Brand in Pakistan",
     template: "%s",
   },
   description:
-    "Shop KingPlus men's Irish Fabric Band Collar Shirts & Thermal Waffle Henley T-Shirts online in Pakistan. Tailored fit, mix-and-match packs, Cash on Delivery all over Pakistan & 7-day easy exchange.",
+    "Shop modern men's clothing online in Pakistan at KingPlus. Minimalist tailoring, everyday essentials, honest bundle value, Cash on Delivery & 7-day easy exchange.",
   keywords: [
     "KingPlus",
     "KingPlus menswear",
-    "men's shirts online in Pakistan",
-    "thermal henley Pakistan",
-    "band collar shirt Pakistan",
-    "ban collar shirt Pakistan",
-    "irish fabric shirt Pakistan",
-    "waffle knit henley Pakistan",
-    "casual shirts for men Pakistan",
-    "full sleeve henley t-shirt Pakistan",
+    "men's clothing brand in Pakistan",
+    "best men's clothing store Pakistan",
+    "men's fashion online Pakistan",
+    "casual wear for men Pakistan",
+    "minimalist menswear Pakistan",
+    "smart casual menswear Pakistan",
   ],
   openGraph: {
     type: "website",
     locale: "en_PK",
     siteName: SITE_NAME,
     url: SITE_URL,
-    title: "KingPlus — Men's Shirts & Thermal Henleys Online in Pakistan",
+    title: "KingPlus — Premium Men's Clothing Brand in Pakistan",
     description:
-      "Shop minimalist Irish Fabric Band Collar Shirts & full-sleeve Thermal Waffle Henleys online in Pakistan with Cash on Delivery & 7-day easy exchange.",
+      "Modern men's essentials crafted for clean fit and lasting comfort. Cash on Delivery all over Pakistan & 7-day easy exchange.",
     images: [
       {
         url: DEFAULT_OG_IMAGE,
-        alt: "KingPlus Menswear — Irish Fabric Shirts & Thermal Henleys",
+        alt: "KingPlus — Premium Men's Clothing Brand in Pakistan",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "KingPlus — Men's Shirts & Thermal Henleys Online in Pakistan",
+    title: "KingPlus — Premium Men's Clothing Brand in Pakistan",
     description:
-      "Shop minimalist Irish Fabric Band Collar Shirts & Thermal Waffle Henleys online in Pakistan with Cash on Delivery.",
+      "Modern men's essentials crafted for clean fit and lasting comfort. Cash on Delivery all over Pakistan.",
     images: [DEFAULT_OG_IMAGE],
   },
 };

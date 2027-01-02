@@ -6,25 +6,22 @@ import { StorefrontClient } from "@/components/StorefrontClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = buildPageMetadata({
-  title:
-    "KingPlus — Men's Shirts & Thermal Henleys Online in Pakistan",
+  title: "KingPlus — Premium Men's Clothing Brand in Pakistan",
   description:
-    "Buy men's Irish Fabric Band Collar (Ban Collar) Shirts from Rs. 1,850 & Full Sleeve Thermal Waffle Henleys from Rs. 1,250 online in Pakistan. Cash on Delivery & 7-day easy exchange.",
+    "Shop modern men's clothing online in Pakistan at KingPlus. Minimalist everyday essentials, sharp fits & seasonal drops with Cash on Delivery and 7-day easy exchange.",
   path: "/",
   keywords: [
-    "men's clothing online Pakistan",
-    "men's casual shirts online in Pakistan",
-    "thermal henley Pakistan",
-    "waffle knit henley Pakistan",
-    "irish fabric shirt Pakistan",
-    "band collar shirt Pakistan",
-    "ban collar shirt for men",
-    "KingPlus Pakistan",
+    "KingPlus",
     "KingPlus menswear",
-    "full sleeve henley t-shirt Pakistan",
+    "men's clothing brand in Pakistan",
+    "online clothing store Pakistan",
+    "men's fashion Pakistan",
+    "minimalist menswear Pakistan",
+    "smart casual wear for men",
+    "everyday men's essentials Pakistan",
   ],
   image: "/images/editorial-irish.jpg",
-  imageAlt: "KingPlus Menswear — Irish Fabric Band Collar Shirts & Thermal Henleys",
+  imageAlt: "KingPlus — Premium Men's Clothing Brand in Pakistan",
 });
 
 export default async function HomePage() {

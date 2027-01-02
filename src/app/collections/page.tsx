@@ -7,20 +7,19 @@ import { StorefrontClient } from "@/components/StorefrontClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Men's Shirts & Thermal Henleys Collection in Pakistan | KingPlus",
+  title: "Shop Men's Clothing Online in Pakistan | KingPlus",
   description:
-    "Browse all 16 shades of KingPlus Irish Fabric Band Collar Shirts (Rs. 1,850) & Thermal Waffle Henleys (Rs. 1,250). Mix-and-match packs with Cash on Delivery all over Pakistan.",
+    "Explore all KingPlus men's collections in one place — clean tailored essentials, seasonal drops & honest pack savings with Cash on Delivery all over Pakistan.",
   path: "/collections",
   keywords: [
-    "men's shirts collection Pakistan",
-    "all menswear KingPlus",
-    "band collar shirts Pakistan",
-    "thermal henley shirts Pakistan",
-    "waffle knit shirts men Pakistan",
-    "casual shirts online Pakistan",
+    "men's clothing collection Pakistan",
+    "shop menswear online Pakistan",
+    "KingPlus collections",
+    "men's essentials Pakistan",
+    "casual wear for men Pakistan",
   ],
   image: "/images/editorial-irish.jpg",
-  imageAlt: "KingPlus All Collections — Irish Shirts & Thermal Henleys",
+  imageAlt: "KingPlus — Men's Clothing Collections in Pakistan",
 });
 
 export default async function CollectionsPage() {
@@ -49,7 +48,7 @@ export default async function CollectionsPage() {
         name: "KingPlus Menswear Collections",
         url: `${SITE_URL}/collections`,
         description:
-          "Complete collection of Irish Fabric Band Collar Shirts and Full Sleeve Thermal Waffle Henleys delivered Cash on Delivery across Pakistan.",
+          "Complete men's clothing catalog at KingPlus — minimalist everyday essentials and seasonal drops delivered Cash on Delivery across Pakistan.",
         mainEntity: {
           "@type": "ItemList",
           numberOfItems: products.length,

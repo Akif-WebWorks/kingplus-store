@@ -19,43 +19,42 @@ const SEO_COPY: Record<
   }
 > = {
   home: {
-    eyebrow: "KingPlus Menswear · Pakistan",
-    heading: "Minimalist Men's Shirts & Thermal Henleys Online in Pakistan",
+    eyebrow: "KingPlus · The Right Choice!",
+    heading: "Modern Men's Clothing Brand in Pakistan",
     paragraphs: [
       <>
-        Welcome to <strong>KingPlus</strong> — your destination for{" "}
-        <strong>men&apos;s casual shirts online in Pakistan</strong> built for
-        clean tailoring, everyday comfort, and honest direct-to-customer prices.
-        Explore our two signature lines on our interactive studio rack: breathable{" "}
-        <Link href="/collections/irish" className="kp-inline-link">
-          Irish Fabric Band Collar (Ban Collar) Shirts
-        </Link>{" "}
-        and warm waffle-knit{" "}
-        <Link href="/collections/thermal" className="kp-inline-link">
-          Full Sleeve Thermal Henley Shirts
-        </Link>
-        .
+        <strong>KingPlus</strong> is a modern{" "}
+        <strong>men&apos;s clothing brand in Pakistan</strong> built around clean
+        silhouettes, reliable fabrics, and honest direct-to-customer pricing.
+        From smart-casual essentials to seasonal layering pieces, every drop is
+        designed to fit sharply and pair effortlessly across your wardrobe.
       </>,
       <>
-        Designed for Pakistan&apos;s climate and modern wardrobe, every piece pairs
-        effortlessly with slim chinos, dark denim jeans, or layered winter
-        jackets — ideal for university, office smart-casual wear, and weekend
-        evenings across Lahore, Karachi, Islamabad, Rawalpindi, Faisalabad, and
-        Multan.
+        Explore our current studio collections — including{" "}
+        <Link href="/collections/irish" className="kp-inline-link">
+          Irish Fabric Shirts
+        </Link>{" "}
+        and{" "}
+        <Link href="/collections/thermal" className="kp-inline-link">
+          Thermal Henleys
+        </Link>{" "}
+        — with new menswear categories and seasonal drops rolling out regularly.
+        Enjoy fast <strong>Cash on Delivery all over Pakistan</strong> across
+        Lahore, Karachi, Islamabad, Rawalpindi, Faisalabad, and Multan.
       </>,
     ],
     highlights: [
       {
-        title: "Irish Fabric Shirts (Rs. 1,850)",
-        text: "Pocket-free band collar (collar neck) silhouette in 6 refined shades. Mix & match 3-Pack for Rs. 5,100 or 6-Pack for Rs. 9,000 with Free Delivery.",
+        title: "Built for Everyday Style",
+        text: "Minimalist, logo-free designs in timeless colors crafted for university, office smart-casual wear, and weekend outings.",
       },
       {
-        title: "Thermal Waffle Henleys (Rs. 1,250)",
-        text: "Soft honeycomb waffle-knit cotton in 10 solid colors. Save more with our 3-Pack (Rs. 3,499) and 6-Pack (Rs. 5,999, Free Delivery).",
+        title: "Honest Value & Pack Savings",
+        text: "Direct-to-customer PKR pricing with mix-and-match bundle savings inside each collection and Free Delivery above Rs. 5,000.",
       },
       {
-        title: "Cash on Delivery Nationwide",
-        text: "Fast doorstep delivery all over Pakistan (2–4 working days in major cities) plus a hassle-free 7-day easy size exchange policy.",
+        title: "Shop With Confidence",
+        text: "Inspect front, back, and side views before you order — backed by tracked nationwide COD and a 7-day easy size exchange.",
       },
     ],
     faqs: [
@@ -64,12 +63,12 @@ const SEO_COPY: Record<
         a: "Yes. We deliver via Cash on Delivery (COD) across Karachi, Lahore, Islamabad, Rawalpindi, Faisalabad, Multan, Peshawar, Quetta, and all cities of Pakistan. Delivery is Rs. 250 flat and FREE on orders of Rs. 5,000 or more.",
       },
       {
-        q: "What sizes are available for KingPlus shirts and Henleys?",
-        a: "All Irish Fabric Shirts and Thermal Henleys are available in regular tailored fit sizes S, M, L, and XL with exact chest, length, and shoulder measurements listed in our Size Guide.",
+        q: "What sizes are available at KingPlus?",
+        a: "Our core menswear essentials come in tailored regular fit sizes S, M, L, and XL with exact chest, length, and shoulder measurements listed in our Size Guide.",
       },
       {
-        q: "Can I mix and match colors in the 3-Pack and 6-Pack bundles?",
-        a: "Yes. You can freely mix and match any shades and sizes within the same collection — choose your preferred colors and sizes directly on the product page before adding to your bag.",
+        q: "Can I mix and match colors in bundle packs?",
+        a: "Yes. Inside each collection, you can freely mix and match any colors and sizes in 3-Pack and 6-Pack bundles before adding them to your bag.",
       },
       {
         q: "How does your 7-day exchange policy work?",
@@ -195,21 +194,21 @@ const SEO_COPY: Record<
     ],
   },
   all: {
-    eyebrow: "All Menswear Collections · Pakistan",
-    heading: "Shop Men's Irish Shirts & Thermal Henleys Online in Pakistan",
+    eyebrow: "All Collections · KingPlus",
+    heading: "Shop Men's Clothing Collections Online in Pakistan",
     paragraphs: [
       <>
-        Browse the complete <strong>KingPlus menswear catalog</strong> featuring
-        both our breathable{" "}
+        Browse the complete <strong>KingPlus menswear store</strong> — bringing
+        together curated seasonal essentials crafted for clean fit, reliable
+        fabrics, and effortless styling. Today&apos;s lineup features our{" "}
         <Link href="/collections/irish" className="kp-inline-link">
-          Irish Fabric Band Collar Shirts
+          Irish Fabric Shirts
         </Link>{" "}
-        (6 colors) and our full-sleeve{" "}
+        and{" "}
         <Link href="/collections/thermal" className="kp-inline-link">
-          Thermal Waffle Henley Shirts
-        </Link>{" "}
-        (10 colors). Every garment features clear front, back, and side studio
-        views so you shop with complete confidence.
+          Thermal Henleys
+        </Link>
+        , with new categories added every season.
       </>,
       <>
         Order online with <strong>Cash on Delivery all over Pakistan</strong>,
